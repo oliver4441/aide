@@ -121,6 +121,7 @@ export const authOptions: NextAuthOptions = {
             email: true,
             name: true,
             passwordHash: true,
+            onboardingStatus: true,
             businesses: { select: { businessId: true } },
           },
         })
@@ -211,6 +212,7 @@ export const authOptions: NextAuthOptions = {
                   email,
                   name: user.name || "Google User",
                   passwordHash: "", // No password for OAuth-only users
+                  onboardingStatus: "ELIGIBLE",
                   businesses: {
                     create: {
                       businessId: business.id,
