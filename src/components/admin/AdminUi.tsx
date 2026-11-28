@@ -344,7 +344,8 @@ export function Field({
 export const inputClass =
   "mt-1 w-full border border-rule bg-ground px-2.5 py-2 font-reading text-sm text-ink placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// The table is intentionally generic over opaque rows; the strict plugin
+// rule this originally suppressed is not enabled in this repository.
 type RowData = any;
 
 export function Table({
