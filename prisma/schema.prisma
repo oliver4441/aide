@@ -1503,6 +1503,12 @@ model AuditEvent {
   metadata       Json?
   createdAt      DateTime @default(now())
 
+  // AIDE-ENT-06: tamper-evident hash chain — every event stores the SHA-256 of
+  // its canonical payload plus the previous event's hash. unauditable rows are
+  // not tolerated: these columns are required once the chain is active.
+  hash           String
+  prevHash       String
+
   actor          User?         @relation(fields: [actorId], references: [id], onDelete: SetNull)
   actorId        String?
   business       Business?     @relation(fields: [businessId], references: [id], onDelete: SetNull)
