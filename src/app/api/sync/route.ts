@@ -8,6 +8,8 @@ import { postSale, seedChartOfAccounts } from "@/lib/accounting/post";
 import { hasPermission, Permission } from "@/lib/rbac";
 import { selectPolicy } from "@/lib/approvalEngine.mjs";
 
+import { isAssignableShift } from "@/lib/shiftGuard";
+
 export const dynamic = "force-dynamic";
 
 function parseSinceDate(since: string | null): Date | null {
@@ -91,7 +93,8 @@ export async function POST(request: NextRequest) {
             data,
             conflicts,
             membership.role,
-            businessId
+            businessId,
+            user.id
           );
           synced++;
         } else {
@@ -359,7 +362,8 @@ async function handleSaleMutation(
   data: any,
   conflicts: any[],
   role: BusinessRole,
-  businessId: string
+  businessId: string,
+  cashierUserId: string
 ) {
   if (action === "delete") {
     throw new Error("Deleting sales via sync is not supported");
@@ -416,6 +420,17 @@ async function handleSaleMutation(
     throw new Error(`Invalid paymentMethod: ${rawMethod}`);
   }
 
+  // AIDE-11: an offline sale may carry the open shift it was rung up under.
+  // Validate it belongs to this business and cashier and is still open; never
+  // trust a client-supplied shiftId blindly. Invalid/unknown shifts are simply
+  // ignored so legacy queued sales (no shiftId) still sync.
+  let shiftId: string | null = null;
+  if (typeof saleData?.shiftId === "string" && saleData.shiftId) {
+    shiftId = (await isAssignableShift(businessId, cashierUserId, saleData.shiftId))
+      ? saleData.shiftId
+      : null;
+  }
+
   for (const item of items) {
     const qty = Number(item?.quantity);
     const price = Number(item?.price);
@@ -447,6 +462,8 @@ async function handleSaleMutation(
         paymentMethod,
         notes: saleData?.notes?.trim() || null,
         cashier: saleData?.cashier?.trim() || null,
+        cashierUserId,
+        shiftId,
         businessId,
       },
     });

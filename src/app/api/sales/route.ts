@@ -7,6 +7,7 @@ import { postSale, seedChartOfAccounts } from "@/lib/accounting/post";
 import { recordSaleMovements } from "@/lib/inventoryLedger";
 import { resolveRbacContext, assertPermission } from "@/lib/rbacGuard";
 import { resolveEmployeeScope, ACCESS_SCOPE } from "@/lib/rbacScope.mjs";
+import { findOpenShift, isAssignableShift } from "@/lib/shiftGuard";
 
 export const dynamic = "force-dynamic";
 
@@ -79,6 +80,19 @@ export async function POST(request: NextRequest) {
         ? Number(body.taxRate)
         : Number(business?.taxRate || 0);
     const taxMultiplier = taxRate / 100;
+
+    // AIDE-11: attach the sale to the cashier's currently open shift. Sales
+    // outside a shift are recorded; the shift link drives shift-close cash
+    // reconciliation and per-cashier reporting. The shift is resolved from the
+    // session server-side — a client cannot pass an arbitrary shiftId over the
+    // REST path for security-sensitive attribution.
+    let shiftId: string | null = null;
+    let shiftNo: string | null = null;
+    const openShift = await findOpenShift(businessId, user.id);
+    if (openShift) {
+      shiftId = openShift.id;
+      shiftNo = openShift.shiftNo;
+    }
 
     // Look up catalog products scoped strictly to this business so client payloads
     // cannot tamper with catalog prices or decrement another tenant's stock.
@@ -161,6 +175,7 @@ export async function POST(request: NextRequest) {
           notes: body.notes ? String(body.notes) : null,
           cashier: user.name || user.email,
           cashierUserId: user.id,
+          shiftId,
           businessId,
           items: {
             create: normalizedItems.map((i) => ({
@@ -210,7 +225,7 @@ export async function POST(request: NextRequest) {
       console.error(`[AIDE-06] Failed to post sale ${sale.id} to GL:`, postingErr);
     }
 
-    return NextResponse.json(sale, { status: 201 });
+    return NextResponse.json({ sale, shiftId, shiftNo }, { status: 201 });
   } catch (err) {
     return toAuthError(err);
   }

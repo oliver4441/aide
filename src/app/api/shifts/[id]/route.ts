@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { hasPermission, Permission } from "@/lib/rbac";
+import { reconcileShift } from "@/lib/shiftMath.mjs";
 
 /**
  * AIDE-11: Shift detail and close.
@@ -41,28 +42,35 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Calculate summary
-    const totalSales = shift.sales.reduce(
-      (sum: number, s: any) => sum + Number(s.total),
-      0
-    );
-    const totalTips = shift.sales.reduce(
-      (sum: number, s: any) => sum + Number(s.tipAmount),
-      0
-    );
-    const cashSales = shift.sales
-      .filter((s: any) => s.paymentMethod === "CASH")
-      .reduce((sum: number, s: any) => sum + Number(s.total), 0);
-
-    const expectedCash = Number(shift.openingCash) + cashSales + totalTips;
+    const refunds = await prisma.refund.findMany({
+      where: {
+        businessId,
+        status: "COMPLETED",
+        saleId: { in: shift.sales.map((s: { id: string }) => s.id) },
+      },
+      select: { refundedTotal: true },
+    });
+    const summary = reconcileShift({
+      openingCash: shift.openingCash.toFixed(4),
+      sales: shift.sales.map((s: any) => ({
+        total: s.total.toFixed(4),
+        paymentMethod: s.paymentMethod,
+        tipAmount: s.tipAmount.toFixed(4),
+      })),
+      refunds: refunds.map((r) => ({ refundedTotal: r.refundedTotal.toFixed(4), paymentMethod: "CASH" })),
+      countedCash: shift.closingCash?.toFixed(4) ?? null,
+    });
 
     return NextResponse.json({
       ...shift,
       summary: {
-        totalSales,
-        totalTips,
-        cashSales,
-        expectedCash,
+        totalSales: summary.totalSales,
+        totalTips: summary.tips,
+        cashSales: summary.cashSales,
+        cashRefunds: summary.cashRefunds,
+        totalRefunds: summary.totalRefunds,
+        expectedCash: summary.expectedCash,
+        variance: summary.variance,
         salesCount: shift.sales.length,
       },
     });
@@ -91,11 +99,13 @@ export async function PATCH(
       include: {
         sales: {
           select: {
+            id: true,
             total: true,
             paymentMethod: true,
             tipAmount: true,
           },
         },
+        // AIDE-11: refunds against sales in this shift reduce expected cash.
       },
     });
 
@@ -113,34 +123,54 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const cashCount = body?.cashCount ? Number(body.cashCount) : null;
+    const cashCount = body?.cashCount !== undefined && body?.cashCount !== null
+      ? Number(body.cashCount)
+      : null;
+    if (cashCount !== null && !Number.isFinite(cashCount)) {
+      return NextResponse.json({ error: "Invalid cashCount" }, { status: 400 });
+    }
 
-    // Calculate expected cash
-    const cashSales = shift.sales
-      .filter((s: any) => s.paymentMethod === "CASH")
-      .reduce((sum: number, s: any) => sum + Number(s.total), 0);
-    const totalTips = shift.sales.reduce(
-      (sum: number, s: any) => sum + Number(s.tipAmount),
-      0
-    );
-    const totalSales = shift.sales.reduce(
-      (sum: number, s: any) => sum + Number(s.total),
-      0
-    );
+    // AIDE-11: refunds against this shift's sales are cash out of the drawer.
+    // Only fully-processed (COMPLETED) refunds count against the till.
+    const refunds = await prisma.refund.findMany({
+      where: {
+        businessId,
+        status: "COMPLETED",
+        saleId: { in: shift.sales.map((s: { id: string }) => s.id) },
+      },
+      select: { refundedTotal: true },
+    });
 
-    const expectedCash = Number(shift.openingCash) + cashSales + totalTips;
-    const cashDifference = cashCount !== null ? cashCount - expectedCash : null;
+    const summary = reconcileShift({
+      openingCash: shift.openingCash.toFixed(4),
+      sales: shift.sales.map((s: any) => ({
+        total: s.total.toFixed(4),
+        paymentMethod: s.paymentMethod,
+        tipAmount: s.tipAmount.toFixed(4),
+      })),
+      refunds: refunds.map((r) => ({ refundedTotal: r.refundedTotal.toFixed(4), paymentMethod: "CASH" })),
+      countedCash: cashCount,
+    });
+
+    const pendingSaleCount = Number(body?.pendingSaleCount ?? 0);
+    const warnings: string[] = [];
+    if (Number.isFinite(pendingSaleCount) && pendingSaleCount > 0) {
+      warnings.push(
+        `${pendingSaleCount} sale(s) are still queued for sync and are not yet included in this shift's expected cash. Close again after they sync for a final variance.`
+      );
+    }
 
     const updated = await prisma.cashierShift.update({
       where: { id: params.id },
       data: {
         status: "CLOSED",
         closedAt: new Date(),
-        totalSales,
-        totalTips,
-        expectedCash: cashCount !== null ? expectedCash : null,
+        totalSales: summary.totalSales,
+        totalTips: summary.tips,
+        totalRefunds: summary.totalRefunds,
+        expectedCash: summary.expectedCash,
         closingCash: cashCount,
-        cashDifference,
+        cashDifference: summary.variance,
         notes: body?.notes ? `${shift.notes || ""} ${body.notes}`.trim() : shift.notes,
       },
       include: {
@@ -150,7 +180,7 @@ export async function PATCH(
       },
     });
 
-    return NextResponse.json(updated);
+    return NextResponse.json({ ...updated, reconciliation: summary, warnings });
   } catch (err) {
     return toAuthError(err);
   }

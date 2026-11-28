@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useProducts } from "@/hooks/useProducts";
 import { useSales } from "@/hooks/useSales";
+import { useOpenShift } from "@/hooks/useOpenShift";
 import { useBusinessSettings } from "@/hooks/useBusinessSettings";
 import { formatMoney } from "@/lib/format";
 import {
@@ -25,6 +26,7 @@ export default function POSPage() {
   const { data: products, loading: productsLoading } = useProducts();
   const { mutate: createSale } = useSales();
   const { data: business } = useBusinessSettings();
+  const { shift: openShift } = useOpenShift();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [search, setSearch] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("CASH");
@@ -135,6 +137,8 @@ export default function POSPage() {
         deviceId,
         syncStatus: "pending",
         createdAt: now,
+        shiftId: openShift?.id,
+        tipAmount: "0.0000",
       };
 
       const items: SaleItemRecord[] = cart.map((c, i) => ({
