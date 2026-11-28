@@ -48,8 +48,9 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         status: "COMPLETED",
         saleId: { in: shift.sales.map((s: { id: string }) => s.id) },
       },
-      select: { refundedTotal: true },
+      select: { refundedTotal: true, saleId: true },
     });
+    const saleMethod = new Map(shift.sales.map((s: any) => [s.id, s.paymentMethod]));
     const summary = reconcileShift({
       openingCash: shift.openingCash.toFixed(4),
       sales: shift.sales.map((s: any) => ({
@@ -57,7 +58,10 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         paymentMethod: s.paymentMethod,
         tipAmount: s.tipAmount.toFixed(4),
       })),
-      refunds: refunds.map((r) => ({ refundedTotal: r.refundedTotal.toFixed(4), paymentMethod: "CASH" })),
+      refunds: refunds.map((r) => ({
+        refundedTotal: r.refundedTotal.toFixed(4),
+        paymentMethod: saleMethod.get(r.saleId) ?? "CASH",
+      })),
       countedCash: shift.closingCash?.toFixed(4) ?? null,
     });
 
@@ -138,9 +142,10 @@ export async function PATCH(
         status: "COMPLETED",
         saleId: { in: shift.sales.map((s: { id: string }) => s.id) },
       },
-      select: { refundedTotal: true },
+      select: { refundedTotal: true, saleId: true },
     });
 
+    const saleMethod = new Map(shift.sales.map((s: any) => [s.id, s.paymentMethod]));
     const summary = reconcileShift({
       openingCash: shift.openingCash.toFixed(4),
       sales: shift.sales.map((s: any) => ({
@@ -148,7 +153,10 @@ export async function PATCH(
         paymentMethod: s.paymentMethod,
         tipAmount: s.tipAmount.toFixed(4),
       })),
-      refunds: refunds.map((r) => ({ refundedTotal: r.refundedTotal.toFixed(4), paymentMethod: "CASH" })),
+      refunds: refunds.map((r) => ({
+        refundedTotal: r.refundedTotal.toFixed(4),
+        paymentMethod: saleMethod.get(r.saleId) ?? "CASH",
+      })),
       countedCash: cashCount,
     });
 

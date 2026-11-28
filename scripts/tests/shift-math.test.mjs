@@ -50,6 +50,23 @@ test("cash refunds reduce expected cash; variance accounts for the count", () =>
   assert.equal(r.variance, "0.0000");
 });
 
+test("card refund does not reduce expected drawer cash", () => {
+  const r = reconcileShift({
+    openingCash: "100.0000",
+    sales: [
+      { total: "40.0000", paymentMethod: "CASH" },
+      { total: "60.0000", paymentMethod: "CARD" },
+    ],
+    // A refund of a card sale must not take cash out of the till.
+    refunds: [{ refundedTotal: "10.0000", paymentMethod: "CARD" }],
+    countedCash: "140.0000",
+  });
+  assert.equal(r.expectedCash, "140.0000"); // 100 + 40 only
+  assert.equal(r.cashRefunds, "0.0000");
+  assert.equal(r.totalRefunds, "10.0000");
+  assert.equal(r.variance, "0.0000");
+});
+
 test("variance is null when no count recorded, exact string otherwise", () => {
   const r = reconcileShift({
     openingCash: "100.0000",
