@@ -130,7 +130,7 @@ export async function PATCH(
     const cashCount = body?.cashCount !== undefined && body?.cashCount !== null
       ? Number(body.cashCount)
       : null;
-    if (cashCount !== null && !Number.isFinite(cashCount)) {
+    if (cashCount !== null && (!Number.isFinite(cashCount) || cashCount < 0)) {
       return NextResponse.json({ error: "Invalid cashCount" }, { status: 400 });
     }
 

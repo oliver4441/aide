@@ -81,7 +81,9 @@ export function reconcileShift(input) {
   void tips; // exposed on the summary for reporting.
 
   let variance = null;
-  if (input.countedCash !== undefined && input.countedCash !== null) {
+  const hasCount = input.countedCash !== undefined && input.countedCash !== null
+    && !(typeof input.countedCash === "string" && input.countedCash.trim() === "");
+  if (hasCount) {
     const counted = toUnits(input.countedCash);
     variance = fromUnits(counted - expected);
   }

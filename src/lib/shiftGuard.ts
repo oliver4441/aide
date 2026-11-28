@@ -9,9 +9,10 @@ import { prisma } from "./prisma";
  */
 export async function findOpenShift(
   businessId: string,
-  cashierUserId: string
+  cashierUserId: string,
+  client: Pick<typeof prisma, "cashierShift"> = prisma
 ): Promise<{ id: string; shiftNo: string; openingCash: string } | null> {
-  const shift = await prisma.cashierShift.findFirst({
+  const shift = await client.cashierShift.findFirst({
     where: {
       businessId,
       cashierId: cashierUserId,

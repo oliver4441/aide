@@ -81,18 +81,10 @@ export async function POST(request: NextRequest) {
         : Number(business?.taxRate || 0);
     const taxMultiplier = taxRate / 100;
 
-    // AIDE-11: attach the sale to the cashier's currently open shift. Sales
-    // outside a shift are recorded; the shift link drives shift-close cash
-    // reconciliation and per-cashier reporting. The shift is resolved from the
-    // session server-side — a client cannot pass an arbitrary shiftId over the
-    // REST path for security-sensitive attribution.
+    // AIDE-11: the shift is resolved inside the sale transaction below so a
+    // concurrent shift close cannot race between resolution and insertion.
     let shiftId: string | null = null;
     let shiftNo: string | null = null;
-    const openShift = await findOpenShift(businessId, user.id);
-    if (openShift) {
-      shiftId = openShift.id;
-      shiftNo = openShift.shiftNo;
-    }
 
     // Look up catalog products scoped strictly to this business so client payloads
     // cannot tamper with catalog prices or decrement another tenant's stock.
@@ -162,6 +154,14 @@ export async function POST(request: NextRequest) {
     const tax = taxMultiplier > 0 ? total - total / (1 + taxMultiplier) : 0;
 
     const sale = await prisma.$transaction(async (tx) => {
+      // Resolve the open shift within the transaction so a concurrent close
+      // cannot slot between lookup and insert.
+      const openShift = await findOpenShift(businessId, user.id, tx);
+      if (openShift) {
+        shiftId = openShift.id;
+        shiftNo = openShift.shiftNo;
+      }
+
       const created = await tx.sale.create({
         data: {
           total,

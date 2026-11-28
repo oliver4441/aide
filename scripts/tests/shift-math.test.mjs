@@ -97,6 +97,16 @@ test("exact 4dp math avoids float drift (0.1 + 0.2 case)", () => {
   assert.equal(r.variance, "0.0000");
 });
 
+test("empty-string countedCash is treated as no count", () => {
+  const r = reconcileShift({
+    openingCash: "100.0000",
+    sales: [],
+    refunds: [],
+    countedCash: "",
+  });
+  assert.equal(r.variance, null);
+});
+
 test("shiftSummary returns only persistable scalar fields", () => {
   const s = shiftSummary({
     openingCash: "50.0000",
