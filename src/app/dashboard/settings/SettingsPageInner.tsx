@@ -896,6 +896,17 @@ export default function SettingsPage() {
         </Link>
       </div>
 
+      {/* AIDE-ENT-06: Audit trail */}
+      <div className="border border-rule p-6 bg-ground">
+        <h2 className="font-display text-lg font-black text-ink mb-4">Audit Trail</h2>
+        <p className="font-display text-sm text-secondary mb-4">
+          Search security and business events, export evidence and verify the tamper-evident hash chain.
+        </p>
+        <Link href="/dashboard/settings/audit" className="np-btn np-btn--accent">
+          Open Audit History
+        </Link>
+      </div>
+
       {/* Organization Hierarchy */}
       <div className="border border-rule p-6 bg-ground">
         <h2 className="font-display text-lg font-black text-ink mb-4">Organization Hierarchy</h2>
