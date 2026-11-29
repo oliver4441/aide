@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { hasPermission, Permission } from "@/lib/rbac";
 import { reconcileShift } from "@/lib/shiftMath.mjs";
+import { sumDenominations } from "@/lib/tillCount.mjs";
+import { recordTillCount } from "@/lib/cashOffice";
 
 /**
  * AIDE-11: Shift detail and close.
@@ -127,12 +129,36 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const cashCount = body?.cashCount !== undefined && body?.cashCount !== null
+    let cashCount = body?.cashCount !== undefined && body?.cashCount !== null
       ? Number(body.cashCount)
       : null;
     if (cashCount !== null && (!Number.isFinite(cashCount) || cashCount < 0)) {
       return NextResponse.json({ error: "Invalid cashCount" }, { status: 400 });
     }
+
+    // AIDE-13: a denomination breakdown is the authoritative physical count.
+    // When supplied it replaces a bare cashCount so the close is reproducible.
+    const denominations = Array.isArray(body?.denominations) ? body.denominations : null;
+    if (denominations && denominations.length) {
+      const countedCash = sumDenominations(denominations);
+      const parsed = Number(cashCount); // cashCount may be null
+      if (cashCount !== null && parsed !== Number(countedCash)) {
+        return NextResponse.json(
+          { error: "cashCount does not match the sum of the denominations" },
+          { status: 400 }
+        );
+      }
+      cashCount = Number(countedCash);
+    }
+
+    const tillCount = denominations && denominations.length
+      ? await recordTillCount({
+          shiftId: params.id,
+          businessId,
+          userId: user.id,
+          denominations,
+        })
+      : null;
 
     // AIDE-11: refunds against this shift's sales are cash out of the drawer.
     // Only fully-processed (COMPLETED) refunds count against the till.
@@ -188,7 +214,7 @@ export async function PATCH(
       },
     });
 
-    return NextResponse.json({ ...updated, reconciliation: summary, warnings });
+    return NextResponse.json({ ...updated, reconciliation: summary, warnings, tillCount });
   } catch (err) {
     return toAuthError(err);
   }
