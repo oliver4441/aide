@@ -12,6 +12,7 @@ import OfflineStatus from "@/components/OfflineStatus";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import NotificationPermissionPrompt from "@/components/notifications/NotificationPermissionPrompt";
+import GlobalSearchButton from "@/components/search/GlobalSearchButton";
 import Link from "next/link";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -31,6 +32,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </nav>
             <div className="flex items-center gap-2">
               <ThemeToggle />
+              <GlobalSearchButton />
               <NotificationBell />
             </div>
           </div>
