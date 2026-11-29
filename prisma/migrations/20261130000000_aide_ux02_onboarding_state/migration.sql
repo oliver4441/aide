@@ -8,5 +8,6 @@ ALTER TABLE "User"
   ADD COLUMN IF NOT EXISTS "onboardingPreferences" JSONB,
   ADD COLUMN IF NOT EXISTS "onboardingUpdatedAt" TIMESTAMP(3);
 
--- Defensive backfill: any pre-existing row is a returning account.
-UPDATE "User" SET "onboardingStatus" = 'NOT_ELIGIBLE' WHERE "onboardingStatus" IS NULL;
+-- Pre-existing rows are populated with 'NOT_ELIGIBLE' by the DEFAULT above;
+-- no separate backfill UPDATE is required (and a NULL row cannot exist under
+-- NOT NULL).

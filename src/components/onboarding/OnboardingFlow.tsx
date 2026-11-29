@@ -32,7 +32,10 @@ export default function OnboardingFlow() {
 
   useEffect(() => {
     if (status !== "authenticated" || !email || role === "admin") return;
-    const identity = `${email}:${businessId ?? ""}`;
+    // BusinessGate owns the first-run sequence until a business exists; do
+    // not spend an API call on an account that cannot show this modal.
+    if (!businessId) return;
+    const identity = `${email}:${businessId}`;
     if (checkedFor.current === identity) return;
     checkedFor.current = identity;
 
@@ -44,7 +47,6 @@ export default function OnboardingFlow() {
         const data = await res.json();
         if (cancelled) return;
 
-        if (!businessId) return;
         if (!shouldShowOnboarding({
           email,
           role,
@@ -71,6 +73,7 @@ export default function OnboardingFlow() {
     async (nextStatus: typeof DISMISSED | typeof COMPLETED, preferences?: Preferences) => {
       setShow(false);
       if (!email) return;
+      let transientFailure = false;
       try {
         const res = await fetch("/api/onboarding", {
           method: "PATCH",
@@ -80,10 +83,14 @@ export default function OnboardingFlow() {
             ...(preferences ? { preferences } : {}),
           }),
         });
-        if (!res.ok) throw new Error(`onboarding PATCH failed: ${res.status}`);
+        // A 4xx means the server rejected the update (invalid payload or a
+        // already-terminal state); caching it locally would hide a real
+        // mismatch. Only network errors and 5xx get a local suppression.
+        transientFailure = !res.ok && res.status >= 500;
       } catch {
-        // Best-effort cache: suppress this prompt on this browser only. The
-        // server remains authoritative and can be replayed deliberately.
+        transientFailure = true;
+      }
+      if (transientFailure) {
         try {
           localStorage.setItem(localCacheKey(email), nextStatus);
         } catch {

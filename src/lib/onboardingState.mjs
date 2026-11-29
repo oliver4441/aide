@@ -39,9 +39,12 @@ export function isOnboardingEligible(status) {
 }
 
 /**
- * Single source of truth for the client gate. Fail closed: an API failure
- * leaves `status` undefined and therefore shows nothing. BusinessGate owns the
- * first-run sequence until the account actually has a business.
+ * Single source of truth for the client gate.
+ * @param {{ email?: string, role?: string | null, businessId?: string | null,
+ *   status?: string, localState?: string | null }} input server state plus the
+ *   browser-only suppression cache.
+ * @returns {boolean} true only when an eligible account with a business should
+ *   be prompted. Fails closed on API errors (`status` undefined).
  */
 export function shouldShowOnboarding(input) {
   if (!input || typeof input !== "object") return false;
