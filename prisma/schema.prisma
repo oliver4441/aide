@@ -68,6 +68,8 @@ model User {
   // AIDE-19 / AIDE-03: immutable audit trail
   auditEvents AuditEvent[]
   suspendedCarts SuspendedCart[]
+  cashDrops     CashDrop[]
+  tillCounts    TillCount[]
 }
 
 // A business (shop, salon, store, etc.)
@@ -160,6 +162,10 @@ model Business {
 
   @@index([organizationId])
   suspendedCarts SuspendedCart[]
+
+  // AIDE-13: cash office
+  tillCounts TillCount[]
+  cashDrops  CashDrop[]
 }
 
 // Legal entity / company that owns one or more businesses (branches / stores)
@@ -1242,6 +1248,8 @@ model CashierShift {
   @@index([businessId])
   @@index([cashierId])
   @@index([openedAt])
+  tillCounts    TillCount[]
+  cashDrops     CashDrop[]
 }
 
 /// Split payment — one sale, multiple payment methods (POS-18)
@@ -1973,4 +1981,47 @@ model SuspendedCart {
 
   @@index([businessId, updatedAt])
   @@index([businessId, terminalId])
+}
+
+
+// AIDE-13: denomination breakdown recorded when a till is counted at close.
+// One row per denomination; the shift close may post multiple rows (counts).
+model TillCount {
+  id           String   @id @default(cuid())
+  denomination Decimal @db.Decimal(19, 4) // note/coin value
+  quantity     Int
+  createdAt    DateTime @default(now())
+
+  shift        CashierShift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  shiftId      String
+  business     Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId   String
+  countedBy    User?        @relation(fields: [countedById], references: [id], onDelete: SetNull)
+  countedById  String?
+
+  @@index([shiftId])
+  @@index([businessId])
+}
+
+// AIDE-13: a documented cash drop (drawer to safe/office) with audit trail.
+// Dropped cash leaves the drawer, so it never changes expected cash; it is
+// tracked as its own cash-office line so safe and branch deposits reconcile.
+model CashDrop {
+  id            String   @id @default(cuid())
+  amount        Decimal  @db.Decimal(19, 4)
+  destination   String   // SAFE | OFFICE | BANK_DEPOSIT
+  reference     String?  // e.g. drop slip / deposit ticket number
+  notes         String?
+  droppedAt     DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  shift         CashierShift? @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  shiftId       String?
+  business      Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId    String
+  droppedBy     User           @relation(fields: [droppedById], references: [id], onDelete: Restrict)
+  droppedById   String
+
+  @@index([businessId, droppedAt])
+  @@index([shiftId])
 }
