@@ -31,8 +31,10 @@ export type SyncHealthSnapshot = {
 export function useSyncHealth() {
   const [snapshot, setSnapshot] = useState<SyncHealthSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
+    setError("");
     try {
       const [items, conflicts] = await Promise.all([
         db.syncQueue.toArray(),
@@ -50,6 +52,8 @@ export function useSyncHealth() {
         items,
         localLastSync: localStorage.getItem("aide_last_sync"),
       });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not read local sync state");
     } finally {
       setLoading(false);
     }
@@ -129,7 +133,7 @@ export function useSyncHealth() {
     };
   }, []);
 
-  return { snapshot, loading, refresh, retryEligible, buildDiagnostic };
+  return { snapshot, loading, error, refresh, retryEligible, buildDiagnostic };
 }
 
 export function describeConflict(conflict: SyncConflictRecord): string {

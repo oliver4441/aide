@@ -39,7 +39,17 @@ const RETRYABLE = new Set([
 
 /** Tables whose mutations are financial/inventory records. Retries are still
  *  safe because the server dedupes by client recordId, but the UI must say so. */
-const SENSITIVE_TABLES = new Set(["sales", "saleItems", "products", "stockMovements", "payments"]);
+const SENSITIVE_TABLES = new Set([
+  "sales",
+  "saleItems",
+  "products",
+  "stockAdjustments",
+  "stockAdjustmentLines",
+  "paymentAllocations",
+  "refunds",
+  "refundLines",
+  "splitPayments",
+]);
 
 const REDACTIONS = [
   // Bearer tokens and auth headers.
@@ -70,7 +80,12 @@ export function redactMessage(value) {
  * network failure even though both surface as HTTP errors.
  */
 export function classifyError(input) {
-  const raw = input instanceof Error ? input.message : String(input ?? "");
+  const source = input instanceof Error
+    ? input.message
+    : typeof input === "string"
+      ? input
+      : (input?.message ?? input?.error ?? input?.reason ?? "");
+  const raw = typeof source === "string" ? source : String(source);
   const status = Number(input?.status ?? input?.response?.status ?? 0);
   const text = raw.toLowerCase();
 

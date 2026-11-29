@@ -166,6 +166,7 @@ class SyncEngine {
     this.notifyListeners();
 
     let attemptedMutations: SyncQueueItem[] = [];
+    let reachedServer = false;
     try {
       const allQueued = await db.syncQueue.orderBy('timestamp').toArray();
       const mutations = allQueued.filter(
@@ -181,6 +182,7 @@ class SyncEngine {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ businessId, mutations, deviceId }),
       });
+      reachedServer = true;
 
       if (!res.ok) {
         throw Object.assign(new Error(`Sync failed: ${res.status}`), { status: res.status });
@@ -244,9 +246,17 @@ class SyncEngine {
       this.recordSyncError(err, 'push');
       const classified = classifyError(err);
       const now = new Date().toISOString();
-      const updates = attemptedMutations
+      const changes = attemptedMutations
         .filter((m) => m.key !== undefined)
         .map((m) => {
+          if (!reachedServer) {
+            // The request never reached the server: do not burn an attempt or
+            // quarantine these rows. Keep them eligible with a redacted note.
+            return {
+              key: m.key as number,
+              changes: { error: classified.message, updatedAt: now },
+            };
+          }
           const nextAttempts = Number(m.attempts ?? 0) + 1;
           const permanent = !classified.retryable || nextAttempts >= SYNC_MAX_ATTEMPTS;
           return {
@@ -259,7 +269,7 @@ class SyncEngine {
             },
           };
         });
-      if (updates.length > 0) await db.syncQueue.bulkUpdate(updates);
+      if (changes.length > 0) await db.syncQueue.bulkUpdate(changes);
       return { synced: 0, conflicts: [] };
     } finally {
       this.isSyncing = false;

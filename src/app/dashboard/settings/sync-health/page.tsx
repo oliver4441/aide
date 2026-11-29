@@ -40,7 +40,7 @@ function Metric({ label, value, tone }: { label: string; value: string | number;
  * anything and never exposes another tenant's records.
  */
 export default function SyncHealthPage() {
-  const { snapshot, loading, refresh, retryEligible, buildDiagnostic } = useSyncHealth();
+  const { snapshot, loading, error: loadError, refresh, retryEligible, buildDiagnostic } = useSyncHealth();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
@@ -76,7 +76,11 @@ export default function SyncHealthPage() {
   }, [buildDiagnostic]);
 
   if (loading || !snapshot) {
-    return <div className="p-8 font-display text-secondary">Loading sync health…</div>;
+    return (
+      <div className="p-8 font-display text-secondary">
+        {loadError ? `Sync health unavailable: ${loadError}` : "Loading sync health…"}
+      </div>
+    );
   }
 
   const { queue, lastError } = snapshot;
@@ -95,6 +99,11 @@ export default function SyncHealthPage() {
         </button>
       </header>
 
+      {loadError && (
+        <div className="border border-rule bg-ground p-3 font-display text-sm text-accent" role="alert">
+          Could not refresh local status: {loadError}
+        </div>
+      )}
       {notice && (
         <div className="border border-rule bg-ground p-3 font-display text-sm text-ink" role="status">
           {notice}

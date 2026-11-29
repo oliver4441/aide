@@ -87,6 +87,23 @@ test("safeRetryCandidates excludes quarantined, conflicts and permanent failures
   assert.ok(withAck.some((i) => i.table === "sales"));
 });
 
+test("plain-object errors classify by their message, not [object Object]", () => {
+  assert.equal(classifyError({ message: "session expired" }).category, ERROR_CATEGORY.EXPIRED_SESSION);
+  assert.equal(classifyError({ error: "Failed to fetch" }).category, ERROR_CATEGORY.NETWORK);
+  assert.equal(classifyError({ reason: "version mismatch" }).category, ERROR_CATEGORY.CONFLICT);
+});
+
+test("real Dexie names for financial/inventory tables require explicit consent", () => {
+  const items = [
+    { table: "stockAdjustments", status: "pending" },
+    { table: "paymentAllocations", status: "retry", error: "Failed to fetch" },
+    { table: "refunds", status: "pending" },
+    { table: "cashierShifts", status: "pending" },
+  ];
+  assert.equal(safeRetryCandidates(items).length, 1); // only cashierShifts
+  assert.equal(safeRetryCandidates(items, { acknowledgeSensitive: true }).length, 4);
+});
+
 test("diagnosticRef is stable for redacted content and changes with scope", () => {
   const a = diagnosticRef("sales", "failed for owner@example.com");
   const b = diagnosticRef("sales", "failed for other@example.com");
