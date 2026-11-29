@@ -18,8 +18,11 @@ Partial implementation of issue #111, building on the existing `AuditEvent` tabl
 - `src/lib/audit.ts` — `recordAudit()` now computes the chain under a per-tenant
   Postgres advisory lock inside a transaction (`pg_advisory_xact_lock` on a
   hashed tenant key). This serializes concurrent audit writes so two rows can
-  never share a predecessor. Audit errors remain swallowed so they never break
-  the business operation they describe.
+  never share a predecessor. The timestamp is captured *after* acquiring the
+  lock and the predecessor is the **last** row in verification order
+  (`createdAt desc, id desc`), so a concurrent close or insert cannot break
+  the link. Audit errors remain swallowed so they never break the business
+  operation they describe.
 - `GET /api/audit` — tenant-scoped search (`q`, `action`, `entityType`,
   `actorId`, `dateFrom`, `dateTo`, pagination) and `?export=csv` via the existing
   formula-injection-safe `buildFinancialCsv` helper.

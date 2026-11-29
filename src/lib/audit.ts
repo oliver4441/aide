@@ -38,28 +38,32 @@ function tenantLockKey(businessId?: string | null, organizationId?: string | nul
 
 /** SQLite-intolerant, portable, advisory-locked insert of one chained event. */
 async function insertChained(input: AuditInput, id: string): Promise<void> {
-  const createdAt = new Date();
-  const canonical = chainCanonical(
-    {
-      id,
-      action: input.action,
-      entityType: input.entityType,
-      entityId: input.entityId ?? null,
-      summary: input.summary ?? null,
-      actorId: input.actorId ?? null,
-      businessId: input.businessId ?? null,
-      organizationId: input.organizationId ?? null,
-      createdAt,
-    },
-    CANONICAL_ORDER
-  );
-
-  // Atomic per-tenant append: the read of the trailing row and the insert
-  // happen under an advisory xact lock so two concurrent audit writers cannot
-  // share a predecessor. This keeps the chain strictly linear per tenant.
   await prisma.$transaction(async (tx) => {
     await tx.$queryRawUnsafe(`SELECT pg_advisory_xact_lock(hashtext($1))`, tenantLockKey(input.businessId ?? null, input.organizationId ?? null));
 
+    // Capture the timestamp *after* taking the lock so createdAt order
+    // matches insertion order. Otherwise two concurrent writers could
+    // capture out-of-order timestamps and break the verified chain order.
+    const createdAt = new Date();
+    const canonical = chainCanonical(
+      {
+        id,
+        action: input.action,
+        entityType: input.entityType,
+        entityId: input.entityId ?? null,
+        summary: input.summary ?? null,
+        actorId: input.actorId ?? null,
+        businessId: input.businessId ?? null,
+        organizationId: input.organizationId ?? null,
+        createdAt,
+      },
+      CANONICAL_ORDER
+    );
+
+    // Atomic per-tenant append: the read of the trailing row and the insert
+    // happen under an advisory xact lock so two concurrent audit writers
+    // cannot share a predecessor. `desc` selects the last row in the same
+    // order the verification endpoint uses (createdAt asc, id asc).
     const last = await tx.auditEvent.findFirst({
       where: {
         AND: [
@@ -67,7 +71,7 @@ async function insertChained(input: AuditInput, id: string): Promise<void> {
           input.organizationId ? { organizationId: input.organizationId } : { organizationId: null },
         ],
       },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: { hash: true },
     });
     const prevHash = last?.hash ?? GENESIS_PREV_HASH;
