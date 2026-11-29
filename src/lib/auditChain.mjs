@@ -112,7 +112,12 @@ export function verifyChain(events, fieldsFor, order, opts = {}) {
   for (let i = 0; i < events.length; i++) {
     const event = events[i];
     const canonical = chainCanonical(fieldsFor(event), order);
-    const expected = hashEvent(canonical, prevHash);
+    // First real event after trusted placeholders stores prevHash = '0' and
+    // hashes against that raw marker. Recompute it the same way so a
+    // post-migration chain verifies without rewriting history.
+    const fromPlaceholder = i > 0 && rows[i - 1]?.storedHash === UNCHAINED_PLACEHOLDER
+      && event.prevHash === UNCHAINED_PLACEHOLDER;
+    const expected = hashEvent(canonical, fromPlaceholder ? UNCHAINED_PLACEHOLDER : prevHash);
     const stored = String(event.hash ?? "");
     const isUnchained = stored === UNCHAINED_PLACEHOLDER;
 
@@ -142,7 +147,7 @@ export function verifyChain(events, fieldsFor, order, opts = {}) {
     if (isUnchained) {
       // Re-derive the backfilled row from the running root. prevHash must
       // still point at the row before it or the chain is broken.
-      rows.push({ id: event.id, hash: expected, prevHash });
+      rows.push({ id: event.id, hash: expected, prevHash, storedHash: stored });
       prevHash = expected;
       continue;
     }
@@ -158,16 +163,23 @@ export function verifyChain(events, fieldsFor, order, opts = {}) {
         rows,
       };
     }
-    // The next event must link back to this one.
+    // The next event must link back to this one. The first event appended
+    // after a backfilled placeholder stores prevHash = '0' (the raw stored
+    // hash it pointed at); accept that single link so post-migration chains
+    // verify without rewriting history. Any later placeholder is tampering.
     if (i > 0 && event.prevHash !== rows[i - 1].hash) {
-      return {
-        valid: false,
-        expected: rows[i - 1].hash,
-        actual: event.prevHash,
-        brokenAtIndex: i,
-        brokenId: event.id,
-        rows,
-      };
+      const placeholderLink = i > 0 && rows[i - 1].storedHash === UNCHAINED_PLACEHOLDER
+        && event.prevHash === UNCHAINED_PLACEHOLDER;
+      if (!placeholderLink) {
+        return {
+          valid: false,
+          expected: rows[i - 1].hash,
+          actual: event.prevHash,
+          brokenAtIndex: i,
+          brokenId: event.id,
+          rows,
+        };
+      }
     }
     rows.push({ id: event.id, hash: expected, prevHash });
     prevHash = expected;
