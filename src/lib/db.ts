@@ -10,6 +10,8 @@ export interface SyncQueueItem {
   deviceId: string;
   status?: 'pending' | 'retry' | 'quarantined' | 'synced';
   attempts?: number;
+  /** Last sanitized failure reason from the sync engine. */
+  error?: string;
   /** Last time the outbox touched this row (retry bookkeeping only). */
   updatedAt?: string;
 }
