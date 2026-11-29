@@ -7,6 +7,7 @@ import { postSale, seedChartOfAccounts } from "@/lib/accounting/post";
 import { recordSaleMovements } from "@/lib/inventoryLedger";
 import { resolveRbacContext, assertPermission } from "@/lib/rbacGuard";
 import { resolveEmployeeScope, ACCESS_SCOPE } from "@/lib/rbacScope.mjs";
+import { findOpenShift, isAssignableShift } from "@/lib/shiftGuard";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +81,11 @@ export async function POST(request: NextRequest) {
         : Number(business?.taxRate || 0);
     const taxMultiplier = taxRate / 100;
 
+    // AIDE-11: the shift is resolved inside the sale transaction below so a
+    // concurrent shift close cannot race between resolution and insertion.
+    let shiftId: string | null = null;
+    let shiftNo: string | null = null;
+
     // Look up catalog products scoped strictly to this business so client payloads
     // cannot tamper with catalog prices or decrement another tenant's stock.
     const productIds = Array.from(
@@ -148,6 +154,14 @@ export async function POST(request: NextRequest) {
     const tax = taxMultiplier > 0 ? total - total / (1 + taxMultiplier) : 0;
 
     const sale = await prisma.$transaction(async (tx) => {
+      // Resolve the open shift within the transaction so a concurrent close
+      // cannot slot between lookup and insert.
+      const openShift = await findOpenShift(businessId, user.id, tx);
+      if (openShift) {
+        shiftId = openShift.id;
+        shiftNo = openShift.shiftNo;
+      }
+
       const created = await tx.sale.create({
         data: {
           total,
@@ -161,6 +175,7 @@ export async function POST(request: NextRequest) {
           notes: body.notes ? String(body.notes) : null,
           cashier: user.name || user.email,
           cashierUserId: user.id,
+          shiftId,
           businessId,
           items: {
             create: normalizedItems.map((i) => ({
@@ -210,7 +225,7 @@ export async function POST(request: NextRequest) {
       console.error(`[AIDE-06] Failed to post sale ${sale.id} to GL:`, postingErr);
     }
 
-    return NextResponse.json(sale, { status: 201 });
+    return NextResponse.json({ sale, shiftId, shiftNo }, { status: 201 });
   } catch (err) {
     return toAuthError(err);
   }

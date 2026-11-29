@@ -73,6 +73,9 @@ export interface SaleRecord {
   deviceId: string;
   syncStatus: 'synced' | 'pending' | 'conflict';
   createdAt: string;
+  // AIDE-11: shift this sale was rung up under (validated server-side on sync).
+  shiftId?: string;
+  tipAmount?: string; // 4dp string
 }
 
 export interface SaleItemRecord {
