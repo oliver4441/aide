@@ -4,6 +4,7 @@ import {
   countPendingSyncQueue,
   getSyncStatus as getBackfillStatus,
 } from './syncBackfill';
+import { classifyError, diagnosticRef, redactMessage } from './syncHealth.mjs';
 
 const SYNC_RETRY_THRESHOLD_MS = 60 * 60 * 1000;
 const SYNC_MAX_ATTEMPTS = 5;
@@ -29,6 +30,8 @@ class SyncEngine {
   private pendingCount: number = 0;
   private listeners: Set<() => void> = new Set();
   private syncInterval: ReturnType<typeof setInterval> | null = null;
+  private lastSuccessAt: string | null = null;
+  private lastError: { category: string; message: string; ref: string; at: string } | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -80,7 +83,26 @@ class SyncEngine {
       isOnline: this.isOnline,
       isSyncing: this.isSyncing,
       pending: this.pendingCount,
+      deviceId: typeof window !== 'undefined' ? getDeviceId() : 'server',
+      lastSuccessAt: this.lastSuccessAt,
+      lastError: this.lastError,
     };
+  }
+
+  /** AIDE-UX-08: retain a sanitized, classified error for the health page. */
+  private recordSyncError(err: unknown, scope: string) {
+    const classified = classifyError(err);
+    this.lastError = {
+      category: classified.category,
+      message: classified.message,
+      ref: diagnosticRef(scope, classified.message),
+      at: new Date().toISOString(),
+    };
+    this.notifyListeners();
+  }
+
+  private recordSyncSuccess() {
+    this.lastSuccessAt = new Date().toISOString();
   }
 
   /**
@@ -143,11 +165,13 @@ class SyncEngine {
     this.isSyncing = true;
     this.notifyListeners();
 
+    let attemptedMutations: SyncQueueItem[] = [];
     try {
       const allQueued = await db.syncQueue.orderBy('timestamp').toArray();
       const mutations = allQueued.filter(
         (m) => m.status !== 'quarantined' && m.status !== 'synced'
       );
+      attemptedMutations = mutations;
       if (mutations.length === 0) return { synced: 0, conflicts: [] };
 
       const deviceId = getDeviceId();
@@ -158,13 +182,18 @@ class SyncEngine {
         body: JSON.stringify({ businessId, mutations, deviceId }),
       });
 
-      if (!res.ok) throw new Error(`Sync failed: ${res.status}`);
+      if (!res.ok) {
+        throw Object.assign(new Error(`Sync failed: ${res.status}`), { status: res.status });
+      }
 
       const result = await res.json();
-      const failedList: Array<{ table?: string; recordId?: string }> = Array.isArray(result.failed)
+      const failedList: Array<{ table?: string; recordId?: string; error?: string; reason?: string }> = Array.isArray(result.failed)
         ? result.failed
         : [];
       const failedSet = new Set(failedList.map((f) => `${f.table}:${f.recordId}`));
+      const failedReason = new Map(
+        failedList.map((f) => [`${f.table}:${f.recordId}`, redactMessage(f.error ?? f.reason ?? 'Rejected by server')])
+      );
 
       const succeededMutations = mutations.filter(
         (m) => !failedSet.has(`${m.table}:${m.recordId}`)
@@ -188,6 +217,7 @@ class SyncEngine {
           status: nextAttempts >= SYNC_MAX_ATTEMPTS ? 'quarantined' : 'retry',
           attempts: nextAttempts,
           updatedAt: nowIso,
+          error: failedReason.get(`${m.table}:${m.recordId}`) ?? 'Rejected by server',
         });
       }
 
@@ -207,9 +237,29 @@ class SyncEngine {
         await db.syncConflicts.bulkPut(result.conflicts);
       }
 
+      this.recordSyncSuccess();
       return { synced: result.synced ?? succeededMutations.length, conflicts: result.conflicts || [] };
     } catch (err) {
       console.error('Push failed:', err);
+      this.recordSyncError(err, 'push');
+      const classified = classifyError(err);
+      const now = new Date().toISOString();
+      const updates = attemptedMutations
+        .filter((m) => m.key !== undefined)
+        .map((m) => {
+          const nextAttempts = Number(m.attempts ?? 0) + 1;
+          const permanent = !classified.retryable || nextAttempts >= SYNC_MAX_ATTEMPTS;
+          return {
+            key: m.key as number,
+            changes: {
+              status: (permanent ? 'quarantined' : 'retry') as SyncQueueItem['status'],
+              attempts: nextAttempts,
+              updatedAt: now,
+              error: classified.message,
+            },
+          };
+        });
+      if (updates.length > 0) await db.syncQueue.bulkUpdate(updates);
       return { synced: 0, conflicts: [] };
     } finally {
       this.isSyncing = false;
@@ -230,7 +280,9 @@ class SyncEngine {
       const lastSync = localStorage.getItem('aide_last_sync') || '0';
       const res = await fetch(`/api/sync?since=${lastSync}&businessId=${businessId}`);
 
-      if (!res.ok) throw new Error(`Pull failed: ${res.status}`);
+      if (!res.ok) {
+        throw Object.assign(new Error(`Pull failed: ${res.status}`), { status: res.status });
+      }
 
       const result = await res.json();
       let count = 0;
@@ -350,9 +402,11 @@ class SyncEngine {
       }
 
       localStorage.setItem('aide_last_sync', result.lastSync || new Date().toISOString());
+      this.recordSyncSuccess();
       return count;
     } catch (err) {
       console.error('Pull failed:', err);
+      this.recordSyncError(err, 'pull');
       return 0;
     } finally {
       this.isSyncing = false;

@@ -907,6 +907,17 @@ export default function SettingsPage() {
         </Link>
       </div>
 
+      {/* AIDE-UX-08: Sync health & recovery */}
+      <div className="border border-rule p-6 bg-ground">
+        <h2 className="font-display text-lg font-black text-ink mb-4">Sync Health</h2>
+        <p className="font-display text-sm text-secondary mb-4">
+          Inspect pending and failed operations, classify sync errors and export a redacted diagnostic bundle.
+        </p>
+        <Link href="/dashboard/settings/sync-health" className="np-btn np-btn--accent">
+          Open Sync Health
+        </Link>
+      </div>
+
       {/* Organization Hierarchy */}
       <div className="border border-rule p-6 bg-ground">
         <h2 className="font-display text-lg font-black text-ink mb-4">Organization Hierarchy</h2>
