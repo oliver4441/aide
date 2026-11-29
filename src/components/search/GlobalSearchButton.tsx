@@ -10,8 +10,13 @@ export default function GlobalSearchButton() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        const target = e.target as HTMLElement | null;
+        // Don't hijack the shortcut while the user is editing a field.
+        if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+          return;
+        }
         e.preventDefault();
-        setOpen((v) => !v);
+        setOpen(true);
       }
     };
     window.addEventListener("keydown", onKey);

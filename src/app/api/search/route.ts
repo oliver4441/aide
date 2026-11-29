@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { toAuthError } from "@/lib/apiAuth";
 import { resolveRbacContext, hasContextPermission } from "@/lib/rbacGuard";
@@ -8,6 +9,7 @@ import {
   ENTITY_META,
   SEARCH_ENTITIES,
   capRows,
+  normalizeRef,
   parseExactIdentifier,
   rankResult,
   tokenize,
@@ -17,6 +19,8 @@ export const dynamic = "force-dynamic";
 
 const MAX_QUERY_LENGTH = 80;
 const ENTITY_LIMIT = 8;
+const TOTAL_LIMIT = 40;
+
 // Permission required for each entity type, mapped off the existing RBAC
 // foundation (#62). Every result is gated server-side.
 const ENTITY_PERMISSION: Record<string, Permission | null> = {
@@ -30,10 +34,19 @@ const ENTITY_PERMISSION: Record<string, Permission | null> = {
   shift: Permission.SHIFT_MANAGE,
 };
 
-function rim<T extends string | number | null>(v: T): T | null {
-  if (v === null || v === undefined) return null;
-  return v;
-}
+/** Typed accessor so `entity` from the registry always maps to a real model. */
+const MODELS: Record<string, any> = {
+  product: prisma.product,
+  customer: prisma.customer,
+  supplier: prisma.supplier,
+  sale: prisma.sale,
+  invoice: prisma.invoice,
+  purchaseOrder: prisma.purchaseOrder,
+  employee: prisma.employee,
+  shift: prisma.cashierShift,
+};
+
+type Row = Record<string, any>;
 
 /**
  * System-wide global search. Strictly tenant-scoped to the caller's business.
@@ -49,7 +62,14 @@ export async function GET(request: NextRequest) {
     const { businessId } = ctx;
 
     if (!q) {
-      return NextResponse.json({ version: GLOBAL_SEARCH_VERSION, query: "", businessId, result: {}, total: 0, empty: SEARCH_ENTITIES });
+      return NextResponse.json({
+        version: GLOBAL_SEARCH_VERSION,
+        query: "",
+        businessId,
+        result: {},
+        total: 0,
+        empty: SEARCH_ENTITIES,
+      });
     }
 
     const exact = parseExactIdentifier(q);
@@ -60,84 +80,83 @@ export async function GET(request: NextRequest) {
     });
     const entities = exact ? [exact.entity].filter((e) => allowedEntities.includes(e)) : allowedEntities;
 
-    const result: Record<string, unknown[]> = {};
+    const result: Record<string, Row[]> = {};
     const empty: string[] = [];
+    const ci = { mode: "insensitive" as const };
 
     for (const entity of entities) {
-      const tokens = tokenize(q);
-      const where: any = {
-        businessId,
-        AND: [],
-      };
+      const where: any = { businessId };
       switch (entity) {
         case "product":
-          where.OR = [{ name: { contains: q } }, { sku: { contains: q } }];
+          where.OR = [{ name: { contains: q, ...ci } }, { sku: { contains: q, ...ci } }];
           break;
         case "customer":
-          where.OR = [{ name: { contains: q } }, { customerCode: { contains: q } }];
+          where.OR = [{ name: { contains: q, ...ci } }, { customerCode: { contains: q, ...ci } }];
           break;
         case "supplier":
-          where.OR = [{ name: { contains: q } }, { supplierCode: { contains: q } }];
+          where.OR = [{ name: { contains: q, ...ci } }, { supplierCode: { contains: q, ...ci } }];
           break;
         case "sale":
-          where.OR = [{ notes: { contains: q } }, { cashier: { contains: q } }];
+          where.OR = [{ notes: { contains: q, ...ci } }, { cashier: { contains: q, ...ci } }];
           break;
         case "invoice":
-          where.OR = [{ invoiceNumber: { contains: q } }];
+          where.OR = [{ invoiceNumber: { contains: q, ...ci } }];
           break;
         case "purchaseOrder":
-          where.OR = [{ poNumber: { contains: q } }];
+          where.poNumber = { contains: q, ...ci };
           break;
         case "employee":
-          where.OR = [{ employeeId: { contains: q } }];
+          where.employeeId = { contains: q, ...ci };
           break;
         case "shift":
-          where.OR = [{ shiftNo: { contains: q } }, { notes: { contains: q } }];
+          where.OR = [{ shiftNo: { contains: q, ...ci } }, { notes: { contains: q, ...ci } }];
           break;
       }
-      if (where.AND.length === 0) delete where.AND;
 
-      const client = prisma as any;
-      const rows = (await client[entity].findMany({
+      const rows = (await MODELS[entity].findMany({
         where,
         take: ENTITY_LIMIT * 2,
         orderBy: { createdAt: "desc" },
-      })) as any[];
+      })) as Row[];
 
-      const ranked: any[] = [];
+      const ranked: Row[] = [];
       for (const row of rows) {
         const ref =
           row.sku ?? row.customerCode ?? row.supplierCode ?? row.employeeId
-          ?? row.invoiceNumber ?? row.poNumber ?? row.reference ?? null;
-        const displayName = row.name ?? row.customerCode ?? row.employeeId ?? row.invoiceNumber ?? row.poNumber ?? row.reference ?? String(row.id);
+          ?? row.invoiceNumber ?? row.poNumber ?? row.shiftNo ?? row.reference ?? null;
+        const displayName = row.name ?? ref ?? String(row.id);
         const haystack = [
           String(row.name ?? ""), String(row.sku ?? ""), String(row.customerCode ?? ""),
           String(row.supplierCode ?? ""), String(row.employeeId ?? ""),
-          String(row.invoiceNumber ?? ""), String(row.poNumber ?? ""),
+          String(row.invoiceNumber ?? ""), String(row.poNumber ?? ""), String(row.shiftNo ?? ""),
           String(row.reference ?? ""), String(row.notes ?? ""), String(row.cashier ?? ""),
         ].join(" ").toLowerCase();
 
-        const idMatch = Boolean(exact && exact.key === String(ref ?? "").toLowerCase());
+        const idMatch = Boolean(exact && exact.entity === entity && ref && normalizeRef(ref) === normalizeRef(exact.key));
+        const tokens = tokenize(q);
         const matched = tokens.every((t) => haystack.includes(t));
-
         if (!idMatch && !matched) continue;
 
-        const startsLower = String(displayName).toLowerCase();
+        const displayLower = String(displayName).toLowerCase();
+        const qLower = q.toLowerCase();
+        const nameStarts = displayLower.startsWith(qLower);
+        const nameContains = displayLower.includes(qLower);
+
         ranked.push({
           id: row.id,
           businessId: row.businessId,
           type: entity,
-          name: rim(displayName),
-          reference: rim(ref),
-          status: rim(row.status ?? row.paymentMethod ?? null),
+          name: displayName,
+          reference: ref,
+          status: row.status ?? row.paymentMethod ?? null,
           createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
           route: (ENTITY_META as any)[entity].route(row),
           score: rankResult({
             query: q,
             exact: idMatch,
-            hasPrefix: Boolean(exact?.entity === entity),
-            startsWith: startsLower.startsWith(q.toLowerCase()),
-            nameMatch: startsLower.includes(q.toLowerCase()),
+            hasPrefix: false, // exact matches already get +1000; no prefix bonus on top
+            startsWith: nameStarts,
+            nameMatch: nameContains,
             weight: row.isActive === false ? -200 : 0,
           }),
         });
@@ -157,6 +176,10 @@ export async function GET(request: NextRequest) {
       empty,
     });
   } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+      // Underlying DB failure — never leak query internals or auth mislabel it.
+      return NextResponse.json({ error: "Search failed" }, { status: 500 });
+    }
     return toAuthError(err);
   }
 }

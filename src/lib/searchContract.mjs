@@ -14,57 +14,49 @@ export const ID_PREFIXES = Object.freeze({
   po: "purchaseOrder",
   sale: "sale",
   shift: "shift",
+  sh: "shift", // CashierShift.shiftNo uses the "SH-…" format
 });
 
-const PRICE_ROLE = "price";
 export const ENTITY_META = Object.freeze({
   product: {
     label: "Products",
     singular: "Product",
     route: (row) => (row.businessId ? `/dashboard/inventory?q=${encodeURIComponent(row.name ?? "")}` : null),
-    role: PRICE_ROLE,
   },
   customer: {
     label: "Customers",
     singular: "Customer",
     route: (row) => (row.businessId ? `/dashboard/customers?q=${encodeURIComponent(row.name ?? "")}` : null),
-    role: PRICE_ROLE,
   },
   supplier: {
     label: "Suppliers",
     singular: "Supplier",
     route: (row) => (row.businessId ? `/dashboard/suppliers?q=${encodeURIComponent(row.name ?? "")}` : null),
-    role: PRICE_ROLE,
   },
   sale: {
     label: "Sales / Receipts",
     singular: "Sale",
     route: (row) => (row.businessId ? `/dashboard/sales?q=${encodeURIComponent(row.reference ?? row.id ?? "")}` : null),
-    role: PRICE_ROLE,
   },
   invoice: {
     label: "Invoices",
     singular: "Invoice",
     route: (row) => (row.businessId ? `/dashboard/invoices?q=${encodeURIComponent(row.reference ?? "")}` : null),
-    role: PRICE_ROLE,
   },
   purchaseOrder: {
     label: "Purchase Orders",
     singular: "Purchase order",
     route: (row) => (row.businessId ? `/dashboard/suppliers?q=${encodeURIComponent(row.reference ?? "")}` : null),
-    role: PRICE_ROLE,
   },
   employee: {
     label: "Employees",
     singular: "Employee",
     route: (row) => (row.businessId ? `/dashboard/settings/team` : null),
-    role: PRICE_ROLE,
   },
   shift: {
     label: "Shifts",
     singular: "Shift",
     route: (row) => (row.businessId ? `/dashboard/shifts` : null),
-    role: PRICE_ROLE,
   },
 });
 
@@ -108,21 +100,32 @@ export function isExactIdentifier(input, prefixLength = 2) {
   return /^([a-z]{2,5})[-_0-9]{1,}$/.test(token);
 }
 
+/** Normalize a reference for comparison by stripping every non-alphanumeric. */
+export function normalizeRef(value) {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
 /**
- * Extract the prefix + number parts of an exact identifier. Returns the
- * entity key from ID_PREFIXES when the prefix is recognized.
+ * Extract the prefix + number parts of an exact identifier while preserving the
+ * numeric segment (including separators and any leading zeros). Returns the
+ * entity key from ID_PREFIXES when the prefix is recognized, or null.
+ *
+ * The returned `key` keeps the suffix structure (e.g. `inv-2026-0001`) so callers
+ * can compare with `normalizeRef()` and still match stored references that use
+ * different separators (`INV_2026_0001`) or padded numbers (`CUST-001` vs
+ * `cust-1`).
  */
 export function parseExactIdentifier(input) {
-  const token = tokenize(input).join("");
-  const match = /^([a-z]{2,5})(.*)$/.exec(token);
+  const raw = String(input ?? "").trim();
+  if (raw.length < 3) return null;
+  const match = /^([a-z]{2,5})[-_ .]?\s*([0-9][0-9_\- ]{0,16})$/.exec(raw.toLowerCase());
   if (!match) return null;
-  const [prefix, rest] = [match[1], match[2]];
-  if (!/[-_0-9]/.test(rest) || rest.length === 0) return null;
+  const [prefix, suffix] = [match[1], match[2].replace(/[ _-]+/g, "-")];
   const entity = ID_PREFIXES[prefix];
   if (!entity) return null;
-  const value = rest.replace(/[^0-9]/g, "");
-  if (!value) return null;
-  return { entity, key: `${prefix}-${value}` };
+  return { entity, key: `${prefix}-${suffix}` };
 }
 
 /**
@@ -152,6 +155,7 @@ export const globalSearch = Object.freeze({
   STATIC_PAGES,
   SEARCH_ENTITIES,
   tokenize,
+  normalizeRef,
   isExactIdentifier,
   parseExactIdentifier,
   rankResult,

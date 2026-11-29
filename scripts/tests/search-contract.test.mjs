@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   GLOBAL_SEARCH_VERSION, ID_PREFIXES, ENTITY_META, STATIC_PAGES, SEARCH_ENTITIES,
-  tokenize, isExactIdentifier, parseExactIdentifier, rankResult, capRows,
+  tokenize, isExactIdentifier, parseExactIdentifier, rankResult, capRows, normalizeRef,
 } from "../../src/lib/searchContract.mjs";
 
 test("search contract exposes a stable version and entity registry", () => {
@@ -31,10 +31,23 @@ test("normalization handles case, whitespace, punctuation and SKU formats", () =
 test("exact identifiers map to known entity types and reject unknown prefixes", () => {
   assert.deepEqual(parseExactIdentifier("CUST-001"), { entity: "customer", key: "cust-001" });
   assert.deepEqual(parseExactIdentifier("sku-4821"), { entity: "product", key: "sku-4821" });
-  assert.deepEqual(parseExactIdentifier("INV_2026_1"), { entity: "invoice", key: "inv-20261" });
   assert.equal(parseExactIdentifier("WAT-999"), null);
   assert.equal(parseExactIdentifier("hello world"), null);
   assert.equal(Object.keys(ID_PREFIXES).length >= 8, true);
+});
+
+test("multi-segment exact identifiers keep separators and leading zeros", () => {
+  assert.deepEqual(parseExactIdentifier("INV-2026-0001"), { entity: "invoice", key: "inv-2026-0001" });
+  assert.deepEqual(parseExactIdentifier("SKU_4821"), { entity: "product", key: "sku-4821" });
+  assert.deepEqual(parseExactIdentifier("SH-2026-0001"), { entity: "shift", key: "sh-2026-0001" });
+  assert.deepEqual(parseExactIdentifier("PO-001"), { entity: "purchaseOrder", key: "po-001" });
+  assert.equal(parseExactIdentifier("script"), null); // prefix-like english word, no digits
+});
+
+test("normalized references match stored codes across separators", () => {
+  assert.equal(normalizeRef("INV-2026-0001"), normalizeRef("inv_2026_0001"));
+  assert.equal(normalizeRef("CUST-001"), "cust001");
+  assert.equal(normalizeRef("SKU:ABC-1"), "skuabc1");
 });
 
 test("ranking puts exact identifiers above partial name matches", () => {

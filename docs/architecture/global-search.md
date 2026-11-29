@@ -37,9 +37,11 @@ Pure, framework-free module shared by the API, the overlay and Node tests:
   `/dashboard` paths only) and role.
 - `STATIC_PAGES` — the page registry used for quick pages and page matching.
 - Normalization — `tokenize()` lowercases and splits on non-alphanumerics;
-  `isExactIdentifier()`/`parseExactIdentifier()` recognise exact codes
-  (`CUST-001`, `sku_4821`, `INV-2026-0001`) and map them to their single
-  entity type.
+  `normalizeRef()` strips non-alphanumerics for separator-insensitive
+  comparison; `isExactIdentifier()`/`parseExactIdentifier()` recognise exact
+  codes (`CUST-001`, `sku_4821`, `INV-2026-0001`, `SH-2026-0001`) and map them
+  to their single entity type while preserving separators and leading zeros
+  (`INV-2026-0001` ≠ `INV-1`).
 - Ranking — `rankResult()` weights exact identifiers, prefix/contains matches
   and inactive-record penalties.
 - `capRows()` — per-entity + total caps so a large business cannot return
@@ -56,8 +58,10 @@ Pure, framework-free module shared by the API, the overlay and Node tests:
   `BusinessRole` matrix) gate each entity type. A user without e.g.
   `PRODUCT_READ` gets no product rows, not a filtered product list.
 - Query handling: exact identifiers short-circuit to the single entity type
-  with a tight matching rule; otherwise each entity runs a `contains` query
-  with an `ENTITY_LIMIT` cap and results are ranked/grouped.
+  with a tight matching rule; otherwise each entity runs an
+  `insensitive` `contains` query with an `ENTITY_LIMIT` cap and results are
+  ranked/grouped. In-flight requests are cancelled (AbortController) so a
+  retype never waits on stale responses.
 - Response: `{ version, query, businessId, result: { entity: [...] }, total,
   empty }`. Only the current workspace's data is returned; the client renders
   grouped, ranked hits with internal deep links.

@@ -67,16 +67,21 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
   const tokens = tokenize(query);
   const lowered = text.toLowerCase();
   if (tokens.length === 0 || !tokens.every((t) => lowered.includes(t))) return <>{text}</>;
-  const first = tokens[0];
-  const idx = lowered.indexOf(first);
-  if (idx < 0) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, idx)}
-      <mark className="rounded-none bg-accent/20 px-0.5 text-ink">{text.slice(idx, idx + first.length)}</mark>
-      {text.slice(idx + first.length)}
-    </>
-  );
+  const parts: React.ReactNode[] = [];
+  let rest = text;
+  let restLower = lowered;
+  let cursor = 0;
+  for (const token of tokens) {
+    const idx = restLower.indexOf(token);
+    if (idx < 0) break;
+    parts.push(<span key={`${cursor}-pre`}>{rest.slice(0, idx)}</span>);
+    parts.push(<mark key={`${cursor}-m`} className="rounded-none bg-accent/20 px-0.5 text-ink">{rest.slice(idx, idx + token.length)}</mark>);
+    rest = rest.slice(idx + token.length);
+    restLower = restLower.slice(idx + token.length);
+    cursor += 1;
+  }
+  parts.push(<span key="tail">{rest}</span>);
+  return <>{parts}</>;
 }
 
 type Row =
@@ -92,6 +97,7 @@ export default function GlobalSearchOverlay({ open, onClose }: { open: boolean; 
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -105,9 +111,12 @@ export default function GlobalSearchOverlay({ open, onClose }: { open: boolean; 
   const runSearch = useCallback(async (value: string, seq: number) => {
     const term = value.trim().slice(0, 80);
     if (!term) { setState("idle"); setData(null); return; }
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setState("loading");
     try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(term)}`, { cache: "no-store" });
+      const res = await fetch(`/api/search?q=${encodeURIComponent(term)}`, { cache: "no-store", signal: controller.signal });
       if (seq !== seqRef.current) return;
       if (!res.ok) throw new Error(String(res.status));
       const json = (await res.json()) as ApiResponse;
@@ -116,6 +125,7 @@ export default function GlobalSearchOverlay({ open, onClose }: { open: boolean; 
       setActiveIndex(json.total > 0 ? 0 : -1);
       setState("ready");
     } catch {
+      if (controller.signal.aborted) return; // superseded by a newer search
       if (seq !== seqRef.current) return;
       setState("error");
     }
@@ -130,14 +140,23 @@ export default function GlobalSearchOverlay({ open, onClose }: { open: boolean; 
     const call = () => void runSearch(query, seq);
     if (query.length <= 2) call();
     else timerRef.current = setTimeout(call, 180);
-    return () => { if (timerRef.current) clearTimeout(timerRef.current); };
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      abortRef.current?.abort();
+    };
   }, [query, open, runSearch]);
 
   const groups = useMemo(() => {
-    if (!data?.result) return [] as { type: string; label: string; hits: SearchHit[] }[];
-    return GROUP_ORDER
+    if (!data?.result) return [] as { type: string; label: string; hits: SearchHit[]; start: number }[];
+    const hits: { type: string; label: string; hits: SearchHit[] }[] = GROUP_ORDER
       .filter((type) => data.result[type]?.length)
       .map((type) => ({ type, label: (ENTITY_META as any)[type]?.label ?? type, hits: data.result[type] }));
+    let offset = 0;
+    return hits.map((g) => {
+      const start = offset;
+      offset += g.hits.length;
+      return { ...g, start };
+    });
   }, [data]);
 
   const rows = useMemo(() => {
@@ -186,10 +205,39 @@ export default function GlobalSearchOverlay({ open, onClose }: { open: boolean; 
 
   const activeRow = activeIndex >= 0 && activeIndex < rows.length ? rows[activeIndex] : undefined;
   const pageRows = query.trim() ? rows.filter((r) => r.kind === "page") : [];
-  const hitRowsByIndex = new Map(groups.flatMap((g) => g.hits.map((h) => h.id)).map((id, i) => [id, i]));
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  // Draw focus into the dialog and trap Tab/Shift+Tab inside it.
+  useEffect(() => {
+    if (!open) return;
+    const node = wrapperRef.current;
+    if (!node) return;
+    const trap = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const focusables = Array.from(
+        node.querySelectorAll<HTMLElement>('button, input, [href], [tabindex]:not([tabindex="-1"])')
+      ).filter((el) => !el.hasAttribute("disabled"));
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey) {
+        if (!active || active === first || !node.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !node.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    node.addEventListener("keydown", trap);
+    return () => node.removeEventListener("keydown", trap);
+  }, [open]);
 
   return (
     <div
+      ref={wrapperRef}
       className={cn("fixed inset-0 z-[90] flex items-start justify-center px-4 pt-[12vh]", !open && "pointer-events-none")}
       role="dialog"
       aria-modal="true"
@@ -214,6 +262,8 @@ export default function GlobalSearchOverlay({ open, onClose }: { open: boolean; 
             role="combobox"
             aria-expanded="true"
             aria-controls="global-search-results"
+            aria-activedescendant={activeRow ? `gsr-${activeRow.key}` : undefined}
+            aria-autocomplete="list"
             className="h-14 w-full bg-transparent text-base text-ink outline-none placeholder:text-secondary"
           />
           <button onClick={onClose} aria-label="Close search" className="shrink-0 text-secondary hover:text-ink">
@@ -228,6 +278,8 @@ export default function GlobalSearchOverlay({ open, onClose }: { open: boolean; 
               {rows.map((r, i) => (
                 <button
                   key={r.key}
+                  id={`gsr-${r.key}`}
+                  aria-selected={i === activeIndex}
                   onMouseEnter={() => setActiveIndex(i)}
                   onClick={() => navigate(r)}
                   className={cn("flex w-full items-center gap-3 px-2 py-2 text-left text-sm", i === activeIndex && "bg-accent/10")}
@@ -257,17 +309,18 @@ export default function GlobalSearchOverlay({ open, onClose }: { open: boolean; 
           ) : (
             <div>
               {groups.map((group) => {
-                const startIndex = rows.findIndex((r) => r.kind === "hit" && r.type === group.type);
                 return (
                   <div key={group.type} className="border-b border-rule last:border-b-0">
                     <p className="px-4 pb-1 pt-3 text-[10px] font-black uppercase tracking-widest text-secondary">
                       {group.label} ({group.hits.length})
                     </p>
                     {group.hits.map((hit, offset) => {
-                      const index = startIndex + offset;
+                      const index = group.start + offset;
                       return (
                         <button
                           key={hit.id}
+                          id={`gsr-hit:${hit.id}`}
+                          aria-selected={index === activeIndex}
                           onMouseEnter={() => setActiveIndex(index)}
                           onClick={() => navigate(rows[index])}
                           className={cn("flex w-full items-center gap-3 px-4 py-2 text-left", index === activeIndex && "bg-accent/10")}
@@ -298,6 +351,8 @@ export default function GlobalSearchOverlay({ open, onClose }: { open: boolean; 
                     return (
                       <button
                         key={r.key}
+                        id={`gsr-${r.key}`}
+                        aria-selected={index === activeIndex}
                         onMouseEnter={() => setActiveIndex(index)}
                         onClick={() => navigate(r)}
                         className={cn("flex w-full items-center gap-3 px-4 py-2 text-left", index === activeIndex && "bg-accent/10")}
