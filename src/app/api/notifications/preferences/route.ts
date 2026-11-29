@@ -11,6 +11,17 @@ export const dynamic = "force-dynamic";
 
 const scope = (userId: string, businessId: string) => ({ userId, businessId });
 
+async function loadPreferences(userId: string, businessId: string) {
+  const rows = await prisma.notificationPreference.findMany({
+    where: scope(userId, businessId),
+    orderBy: { type: "asc" },
+  });
+  return NOTIFICATION_CATEGORIES.map((category) => {
+    const row = rows.find((r) => r.type === category);
+    return { category, enabled: row?.enabled ?? true, minSeverity: row?.minSeverity ?? "INFO" };
+  });
+}
+
 /** Per-user, per-business delivery preferences for the active workspace. */
 export async function GET(request: NextRequest) {
   try {
@@ -19,14 +30,7 @@ export async function GET(request: NextRequest) {
     if (requested && !businessIds.includes(requested)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-    const rows = await prisma.notificationPreference.findMany({
-      where: scope(user.id, businessId),
-      orderBy: { type: "asc" },
-    });
-    const preferences = NOTIFICATION_CATEGORIES.map((category) => {
-      const row = rows.find((r) => r.type === category);
-      return { category, enabled: row?.enabled ?? true, minSeverity: row?.minSeverity ?? "INFO" };
-    });
+    const preferences = await loadPreferences(user.id, businessId);
     return NextResponse.json({ preferences });
   } catch (err) {
     return toAuthError(err);
@@ -81,7 +85,8 @@ export async function PATCH(request: NextRequest) {
       })
     ));
 
-    return GET(request);
+    const preferences = await loadPreferences(user.id, businessId);
+    return NextResponse.json({ preferences });
   } catch (err) {
     return toAuthError(err);
   }

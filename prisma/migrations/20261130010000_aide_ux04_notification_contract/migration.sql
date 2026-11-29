@@ -1,3 +1,4 @@
+-- pragma transaction=false
 -- AIDE-UX-04: versioned notification contract, severity, deduplication and
 -- durable action/dismissal state. Existing rows remain valid INFO notices.
 
@@ -11,7 +12,7 @@ ALTER TABLE "Notification"
 
 -- NULL dedupe keys are not unique in PostgreSQL; legacy rows therefore remain
 -- unaffected while new domain events cannot enqueue twice for one tenant.
-CREATE UNIQUE INDEX "Notification_userId_businessId_dedupeKey_key"
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "Notification_userId_businessId_dedupeKey_key"
   ON "Notification"("userId", "businessId", "dedupeKey");
 
 ALTER TABLE "NotificationPreference"

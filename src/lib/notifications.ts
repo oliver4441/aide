@@ -96,7 +96,13 @@ export async function markNotificationUnread(id: string) {
 
 export async function markAllNotificationsRead() {
   const rows = await db.notifications.filter((n) => !n.read && !n.deletedAt).toArray();
-  for (const n of rows) await markPending(n.id, n.channel === "server" ? "read" : undefined);
+  for (const n of rows) {
+    if (n.channel === "server") {
+      await markPending(n.id, "read");
+    } else {
+      await db.notifications.update(n.id, { read: true });
+    }
+  }
 }
 
 export async function deleteNotification(id: string) {
