@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireUser, toAuthError } from "@/lib/apiAuth";
 import { bumpTokenVersion } from "@/lib/sessionGuard";
 import { recordAudit } from "@/lib/audit";
+import { emitNotification } from "@/lib/notificationEvents";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -65,6 +66,19 @@ export async function POST(request: NextRequest) {
       actorId: user.id,
       businessId: businessIds[0]?.businessId ?? null,
     });
+
+    // AIDE-UX-04: notify every authorized workspace. Delivery is fire-and-
+    // forget, so a notification outage cannot undo the revocation itself.
+    const eventId = `sessions-revoked:${user.id}:${Date.now()}`;
+    await Promise.all(businessIds.map(({ businessId }) => emitNotification({
+      type: "security.sessions-revoked",
+      userId: user.id,
+      businessId,
+      entityId: eventId,
+      title: "Sessions revoked",
+      message: "All sign-ins for this account were ended. Sign in again to continue.",
+      actionUrl: "/dashboard/settings",
+    })));
 
     return NextResponse.json({ ok: true });
   } catch (err) {
