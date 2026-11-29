@@ -8,7 +8,15 @@ import CompleteStep from "./CompleteStep";
 
 const STEPS = ["source", "goals", "business", "complete"] as const;
 
-export default function OnboardingModal({ storageKey, onClose }: { storageKey: string; onClose: () => void }) {
+type Preferences = { source: string; goals: string[]; businessType: string };
+
+export default function OnboardingModal({
+  onDismiss,
+  onComplete,
+}: {
+  onDismiss: () => void;
+  onComplete: (preferences: Preferences) => void;
+}) {
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState<"left" | "right">("left");
   const [source, setSource] = useState("");
@@ -29,14 +37,18 @@ export default function OnboardingModal({ storageKey, onClose }: { storageKey: s
     }
   }, [step]);
 
+  const handleDismiss = useCallback(() => {
+    onDismiss();
+  }, [onDismiss]);
+
   useEffect(() => {
     if (step !== 0) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") handleDismiss();
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [step, onClose]);
+  }, [step, handleDismiss]);
 
   const toggleGoal = (g: string) => {
     setGoals((prev) =>
@@ -45,12 +57,7 @@ export default function OnboardingModal({ storageKey, onClose }: { storageKey: s
   };
 
   const handleDone = () => {
-    localStorage.setItem(storageKey, "true");
-    localStorage.setItem(
-      `${storageKey}_prefs`,
-      JSON.stringify({ source, goals, businessType })
-    );
-    onClose();
+    onComplete({ source, goals, businessType });
   };
 
   const canAdvance =
@@ -109,12 +116,29 @@ export default function OnboardingModal({ storageKey, onClose }: { storageKey: s
 
         {step < 3 && (
           <div className="p-4 border-t border-rule flex justify-between">
-            <button
-              onClick={step === 0 ? onClose : goPrev}
-              className="px-4 py-2 text-sm font-display font-black text-secondary hover:text-ink"
-            >
-              {step === 0 ? "Skip" : "Back"}
-            </button>
+            {step === 0 ? (
+              <button
+                onClick={handleDismiss}
+                className="px-4 py-2 text-sm font-display font-black text-secondary hover:text-ink"
+              >
+                Skip for now
+              </button>
+            ) : (
+              <div className="flex gap-2">
+                <button
+                  onClick={goPrev}
+                  className="px-4 py-2 text-sm font-display font-black text-secondary hover:text-ink"
+                >
+                  Back
+                </button>
+                <button
+                  onClick={handleDismiss}
+                  className="px-4 py-2 text-sm font-display font-black text-secondary hover:text-ink"
+                >
+                  Skip for now
+                </button>
+              </div>
+            )}
             <button
               onClick={goNext}
               disabled={!canAdvance}

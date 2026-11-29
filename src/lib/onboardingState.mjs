@@ -38,6 +38,23 @@ export function isOnboardingEligible(status) {
   return status === ONBOARDING_STATUSES.ELIGIBLE;
 }
 
+/**
+ * Single source of truth for the client gate.
+ * @param {{ email?: string, role?: string | null, businessId?: string | null,
+ *   status?: string, localState?: string | null }} input server state plus the
+ *   browser-only suppression cache.
+ * @returns {boolean} true only when an eligible account with a business should
+ *   be prompted. Fails closed on API errors (`status` undefined).
+ */
+export function shouldShowOnboarding(input) {
+  if (!input || typeof input !== "object") return false;
+  if (!input.email || input.role === "admin") return false;
+  if (!input.businessId) return false;
+  if (!isOnboardingEligible(input.status)) return false;
+  return input.localState !== ONBOARDING_STATUSES.DISMISSED
+    && input.localState !== ONBOARDING_STATUSES.COMPLETED;
+}
+
 export function resolveOnboardingStatus(currentStatus, requestedStatus) {
   if (currentStatus === ONBOARDING_STATUSES.COMPLETED) return ONBOARDING_STATUSES.COMPLETED;
   if (
