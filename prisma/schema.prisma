@@ -67,6 +67,7 @@ model User {
   delegationsTo      ApprovalDelegation[] @relation("DelegationTo")
   // AIDE-19 / AIDE-03: immutable audit trail
   auditEvents AuditEvent[]
+  suspendedCarts SuspendedCart[]
 }
 
 // A business (shop, salon, store, etc.)
@@ -158,6 +159,7 @@ model Business {
   auditEvents       AuditEvent[]
 
   @@index([organizationId])
+  suspendedCarts SuspendedCart[]
 }
 
 // Legal entity / company that owns one or more businesses (branches / stores)
@@ -289,6 +291,7 @@ model Terminal {
   @@index([organizationId])
   @@index([branchId])
   @@index([locationId])
+  suspendedCarts SuspendedCart[]
 }
 
 enum CashDrawerStatus {
@@ -1950,3 +1953,24 @@ model PlatformSupportNote {
   @@index([subscriptionId, createdAt])
 }
 
+
+// AIDE-11 / POS-11: suspended (lay-away) carts — a draft sale parked at a
+// terminal so a cashier can resume it later without losing the basket.
+model SuspendedCart {
+  id           String   @id @default(cuid())
+  label        String
+  items        Json
+  subtotal     Decimal  @default(0) @db.Decimal(19, 4)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  business     Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId   String
+  terminal     Terminal? @relation(fields: [terminalId], references: [id], onDelete: SetNull)
+  terminalId   String?
+  cashier      User?     @relation(fields: [cashierId], references: [id], onDelete: SetNull)
+  cashierId    String?
+
+  @@index([businessId, updatedAt])
+  @@index([businessId, terminalId])
+}
