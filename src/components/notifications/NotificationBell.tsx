@@ -4,13 +4,17 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useNotifications } from "@/hooks/useNotifications";
-import { clearNotifications } from "@/lib/notifications";
-import { NotificationType } from "@/lib/db";
+import type { NotificationRecord, NotificationType } from "@/lib/db";
+import NotificationFilters from "./NotificationFilters";
 
 const dotColor: Record<NotificationType, string> = {
   sales: "border-success",
   inventory: "border-warning",
   customers: "border-accent",
+  team: "border-accent",
+  security: "border-error",
+  billing: "border-error",
+  integrations: "border-ink",
   system: "border-ink",
   business: "border-error",
 };
@@ -22,36 +26,38 @@ function timeAgo(iso: string): string {
   if (m < 60) return `${m}m ago`;
   const h = Math.floor(m / 60);
   if (h < 24) return `${h}h ago`;
-  const d = Math.floor(h / 24);
-  return `${d}d ago`;
+  return `${Math.floor(h / 24)}d ago`;
 }
 
-const emptyState = (
-  <div className="px-6 py-10 text-center text-secondary font-display">
-    <span className="text-2xl">🔔</span>
-    <p className="mt-2">You&apos;re all caught up</p>
-    <p className="text-[10px] mt-1">New alerts will appear here</p>
-  </div>
-);
+/** Only allow internal dashboard destinations; never navigate to arbitrary URLs. */
+function safeRoute(n: NotificationRecord): string | null {
+  const route = n.actionUrl ?? n.data?.route;
+  return typeof route === "string" && route.startsWith("/dashboard") && !route.startsWith("//")
+    ? route.slice(0, 500)
+    : null;
+}
 
 export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const { items, unread, markRead, markAllRead, remove } = useNotifications();
+  const {
+    filtered, unread, filter, setFilter, markRead, markAllRead, remove,
+    syncing, syncError, syncNow,
+  } = useNotifications();
 
-  const openAtIndex = (n: (typeof items)[0]) => {
+  const openAtIndex = (n: NotificationRecord) => {
     if (!n.read) markRead(n.id);
     setOpen(false);
-    const route = n.data?.route;
+    const route = safeRoute(n);
     if (route) router.push(route);
   };
 
   return (
     <>
-      {/* Bell trigger — square, ruled */}
       <button
         onClick={() => setOpen((o) => !o)}
-        aria-label="Notifications"
+        aria-label={`Notifications, ${unread} unread`}
+        aria-expanded={open}
         className="relative flex h-10 w-10 items-center justify-center border border-rule bg-ground text-secondary hover:text-ink font-display"
       >
         <span className="text-lg">🔔</span>
@@ -65,8 +71,7 @@ export default function NotificationBell() {
       {open && (
         <>
           <div className="fixed inset-0 z-[70]" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-12 z-[71] w-[min(92vw,360px)] border border-rule bg-ground">
-            {/* Header */}
+          <div className="absolute right-0 top-12 z-[71] w-[min(92vw,380px)] border border-rule bg-ground" role="dialog" aria-label="Notifications">
             <div className="flex items-center justify-between border-b border-rule px-4 py-3 font-display">
               <div className="flex items-center gap-2">
                 <span className="text-lg">🔔</span>
@@ -77,40 +82,54 @@ export default function NotificationBell() {
                   </span>
                 )}
               </div>
-              {items.length > 0 && (
-                <button
-                  onClick={markAllRead}
-                  className="flex items-center gap-1 text-xs font-black text-accent"
-                >
+              {filtered.length > 0 && (
+                <button onClick={markAllRead} className="flex items-center gap-1 text-xs font-black text-accent">
                   Mark all read
                 </button>
               )}
             </div>
 
-            {/* List */}
-            <div className="max-h-[min(60vh,420px)] overflow-y-auto">
-              {items.length === 0 ? (
-                emptyState
+            <NotificationFilters value={filter} onChange={setFilter} compact />
+
+            {syncError && (
+              <div className="flex items-center justify-between border-b border-rule bg-warning/10 px-3 py-1.5 text-[10px] text-secondary">
+                <span>Offline — showing saved notifications</span>
+                <button type="button" onClick={() => void syncNow()} className="font-black text-accent">Retry</button>
+              </div>
+            )}
+
+            <div className="max-h-[min(55vh,400px)] overflow-y-auto">
+              {syncing && filtered.length === 0 ? (
+                <p className="px-6 py-10 text-center text-secondary font-display text-sm">Loading…</p>
+              ) : filtered.length === 0 ? (
+                <div className="px-6 py-10 text-center text-secondary font-display">
+                  <span className="text-2xl">🔔</span>
+                  <p className="mt-2">{filter === "unread" ? "Nothing unread" : "You're all caught up"}</p>
+                  <p className="text-[10px] mt-1">New alerts will appear here</p>
+                </div>
               ) : (
-                items.map((n) => (
+                filtered.map((n) => (
                   <div
                     key={n.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => openAtIndex(n)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openAtIndex(n); }}
                     className={`group relative flex gap-3 border-b border-rule px-4 py-3 cursor-pointer ${!n.read ? "border-l-2 border-l-accent" : ""}`}
                   >
                     <span className={`mt-1.5 h-2 w-2 shrink-0 border rounded-full ${dotColor[n.type]}`} />
                     <div className="min-w-0 flex-1">
                       <p className={`text-[13px] ${!n.read ? "font-black text-ink" : "font-display text-secondary"}`}>
                         {n.title}
+                        {n.severity === "CRITICAL" && (
+                          <span className="ml-2 text-[9px] font-black text-error">CRITICAL</span>
+                        )}
                       </p>
                       <p className="mt-0.5 text-xs text-secondary">{n.message}</p>
                       <span className="mt-1 block text-[10px] text-secondary">{timeAgo(n.createdAt)}</span>
                     </div>
                     <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        remove(n.id);
-                      }}
+                      onClick={(e) => { e.stopPropagation(); remove(n.id); }}
                       aria-label="Dismiss"
                       className="self-start text-secondary opacity-0 group-hover:opacity-100 hover:text-error p-1"
                     >
@@ -121,24 +140,15 @@ export default function NotificationBell() {
               )}
             </div>
 
-            {/* Footer */}
-            {items.length > 0 && (
-              <div className="border-t border-rule font-display">
-                <Link
-                  href="/dashboard/notifications"
-                  onClick={() => setOpen(false)}
-                  className="flex w-full items-center justify-center gap-1.5 border-b border-rule py-2.5 text-xs font-black text-ink"
-                >
-                  View all notifications
-                </Link>
-                <button
-                  onClick={() => clearNotifications()}
-                  className="flex w-full items-center justify-center gap-1.5 py-2.5 text-xs font-black text-secondary hover:text-error"
-                >
-                  Clear all notifications
-                </button>
-              </div>
-            )}
+            <div className="border-t border-rule font-display">
+              <Link
+                href="/dashboard/notifications"
+                onClick={() => setOpen(false)}
+                className="flex w-full items-center justify-center gap-1.5 border-b border-rule py-2.5 text-xs font-black text-ink"
+              >
+                View all notifications
+              </Link>
+            </div>
           </div>
         </>
       )}

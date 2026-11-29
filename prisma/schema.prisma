@@ -486,16 +486,23 @@ model Notification {
   userId      String
   business    Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
   businessId  String
-  type        String // sales | inventory | customers | system | business
+  type        String // category: sales | inventory | team | security | ...
+  eventType   String? // typed AIDE-UX-04 event id
+  version     Int     @default(1)
+  severity    String  @default("INFO") // INFO | WARNING | CRITICAL
+  dedupeKey   String? // idempotency key of the domain event
+  actionUrl   String? // validated internal destination path
   channel     String    @default("server")
   title       String
   message     String
   data        Json?
   read        Boolean   @default(false)
   deletedAt   DateTime?
+  dismissedAt DateTime?
   createdAt   DateTime  @default(now())
   expiresAt   DateTime?
 
+  @@unique([userId, businessId, dedupeKey])
   @@index([userId, businessId, createdAt])
   @@index([userId, read])
 }
@@ -509,6 +516,7 @@ model NotificationPreference {
   businessId String
   type       String // sales | inventory | customers | system | business
   enabled    Boolean  @default(true)
+  minSeverity String @default("INFO")
   createdAt  DateTime @default(now())
 
   @@unique([userId, businessId, type])

@@ -101,12 +101,21 @@ export interface BusinessRecord {
   logoUrl?: string;
 }
 
-export type NotificationType = "sales" | "inventory" | "customers" | "system" | "business";
+export type NotificationType =
+  | "sales" | "inventory" | "customers" | "system" | "business"
+  | "team" | "security" | "billing" | "integrations";
+export type NotificationSeverity = "INFO" | "WARNING" | "CRITICAL";
 
 export interface NotificationRecord {
   id: string;
   businessId?: string;
   type: NotificationType;
+  eventType?: string | null;
+  version?: number;
+  severity?: NotificationSeverity;
+  dedupeKey?: string | null;
+  actionUrl?: string | null;
+  dismissedAt?: string | null;
   channel: "local" | "server";
   title: string;
   message: string;

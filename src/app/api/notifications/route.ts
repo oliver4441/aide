@@ -1,104 +1,169 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
+import {
+  notificationContract,
+  normalizeCategory,
+  normalizeSeverity,
+  resolveDelivery,
+  safeActionUrl,
+} from "@/lib/notificationContract.mjs";
 
 export const dynamic = "force-dynamic";
 
-const CATEGORIES = ["sales", "inventory", "customers", "system", "business"];
+const MAX_LIMIT = 100;
 
-/** List the caller's notifications for a business (optionally since cursor). */
+function serialize(n: any) {
+  return {
+    id: n.id,
+    businessId: n.businessId,
+    type: n.type,
+    eventType: n.eventType ?? null,
+    version: n.version,
+    severity: n.severity,
+    dedupeKey: n.dedupeKey ?? null,
+    actionUrl: n.actionUrl ?? null,
+    channel: "server" as const,
+    title: n.title,
+    message: n.message,
+    data: n.data ?? undefined,
+    read: n.read,
+    dismissedAt: n.dismissedAt ? n.dismissedAt.toISOString() : null,
+    createdAt: n.createdAt.toISOString(),
+    expiresAt: n.expiresAt ? n.expiresAt.toISOString() : undefined,
+  };
+}
+
+/** List the caller's notifications for their authorized business. */
 export async function GET(request: NextRequest) {
   try {
-    const businessIdParam = request.nextUrl.searchParams.get("businessId");
-    const since = request.nextUrl.searchParams.get("since");
-    const { user, businessId, businessIds } = await requireBusiness(businessIdParam, request);
-    if (businessIdParam && !businessIds.includes(businessIdParam)) {
+    const params = request.nextUrl.searchParams;
+    const { user, businessId, businessIds } = await requireBusiness(params.get("businessId"), request);
+    const requested = params.get("businessId");
+    if (requested && !businessIds.includes(requested)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const where: any = {
-      userId: user.id,
-      businessId,
-      deletedAt: null,
-    };
-    if (since) {
-      where.createdAt = { gt: new Date(since) };
-    }
+    const scope = params.get("scope");
+    const category = params.get("category");
+    const since = params.get("since");
+    const rawLimit = Number(params.get("limit") ?? MAX_LIMIT);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.floor(rawLimit)), MAX_LIMIT) : MAX_LIMIT;
 
-    const notifications = await prisma.notification.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: 100,
+    const base: any = { userId: user.id, businessId, deletedAt: null, dismissedAt: null };
+    if (scope === "unread") base.read = false;
+    if (category) base.type = normalizeCategory(category);
+    if (since && !Number.isNaN(Date.parse(since))) base.createdAt = { gt: new Date(since) };
+
+    const [notifications, unreadCount] = await Promise.all([
+      prisma.notification.findMany({
+        where: base,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: limit,
+      }),
+      prisma.notification.count({
+        where: { userId: user.id, businessId, deletedAt: null, dismissedAt: null, read: false },
+      }),
+    ]);
+
+    return NextResponse.json({
+      notifications: notifications.map(serialize),
+      unreadCount,
+      serverNow: new Date().toISOString(),
     });
-
-    return NextResponse.json({ notifications });
   } catch (err) {
     return toAuthError(err);
   }
 }
 
-/** Create a server-side notification for the caller (e.g. low stock, summary). */
+/**
+ * Enqueue a notification from a domain event.
+ *
+ * Idempotent: a `dedupeKey` (or `type` + `entityId`) identifies one event per
+ * user/business, so provider retries cannot create duplicates. Preferences
+ * are enforced, except mandatory critical security/billing notices.
+ */
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { type, title, message, data, businessId: requestedBusinessId } = body;
-    if (!type || !title || !message) {
-      return NextResponse.json({ error: "type, title and message are required" }, { status: 400 });
-    }
-
+    const candidate = body?.event ?? body;
+    const { businessId: requestedBusinessId } = body ?? {};
     const { user, businessId, businessIds } = await requireBusiness(requestedBusinessId, request);
     if (requestedBusinessId && !businessIds.includes(requestedBusinessId)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const pref = await prisma.notificationPreference.findUnique({
-      where: {
-        userId_businessId_type: { userId: user.id, businessId, type },
-      },
+    const parsed = notificationContract.validateEvent({ ...candidate, businessId });
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+    const event: any = parsed.event;
+
+    const prefs = await prisma.notificationPreference.findMany({
+      where: { userId: user.id, businessId },
     });
-    const enabled = pref ? pref.enabled : true;
-    if (!enabled) {
-      return NextResponse.json({ skipped: true });
+    const preferenceMap: Record<string, { enabled: boolean; minSeverity: string }> = {};
+    for (const p of prefs) preferenceMap[p.type] = { enabled: p.enabled, minSeverity: p.minSeverity };
+
+    const delivery = resolveDelivery({
+      category: event.category,
+      severity: event.severity,
+      preferences: preferenceMap,
+      eventType: event.type,
+    });
+    if (!delivery.deliver) {
+      return NextResponse.json({ skipped: true, reason: delivery.reason });
     }
 
-    const notification = await prisma.notification.create({
-      data: {
-        userId: user.id,
-        businessId,
-        type: CATEGORIES.includes(type) ? type : "system",
-        channel: "server",
-        title,
-        message,
-        data: data ?? undefined,
-      },
-    });
+    const actionUrl = safeActionUrl(event.actionUrl);
+    const common = {
+      userId: user.id,
+      businessId,
+      type: event.category,
+      eventType: event.type,
+      version: event.version,
+      severity: event.severity,
+      title: event.title,
+      message: event.message,
+      actionUrl,
+      data: event.payload ?? undefined,
+    };
 
-    return NextResponse.json({ notification });
-  } catch (err) {
-    return toAuthError(err);
-  }
-}
-
-/** Mark one or more notifications as read. */
-export async function PATCH(request: NextRequest) {
-  try {
-    const body = await request.json();
-    const { ids, businessId: requestedBusinessId } = body;
-    if (!ids || !Array.isArray(ids) || ids.length === 0) {
-      return NextResponse.json({ error: "ids array required" }, { status: 400 });
+    if (event.dedupeKey) {
+      const existing = await prisma.notification.findUnique({
+        where: {
+          userId_businessId_dedupeKey: {
+            userId: user.id,
+            businessId,
+            dedupeKey: event.dedupeKey,
+          },
+        },
+      });
+      if (existing) return NextResponse.json({ notification: serialize(existing), duplicate: true });
     }
 
-    const { user, businessId, businessIds } = await requireBusiness(requestedBusinessId, request);
-    if (requestedBusinessId && !businessIds.includes(requestedBusinessId)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    let created;
+    try {
+      created = await prisma.notification.create({
+        data: { ...common, dedupeKey: event.dedupeKey },
+      });
+    } catch (err: any) {
+      // Concurrent producers: the unique index decides the winner.
+      if (err?.code === "P2002" && event.dedupeKey) {
+        const winner = await prisma.notification.findUnique({
+          where: {
+            userId_businessId_dedupeKey: {
+              userId: user.id,
+              businessId,
+              dedupeKey: event.dedupeKey,
+            },
+          },
+        });
+        if (winner) return NextResponse.json({ notification: serialize(winner), duplicate: true });
+      }
+      throw err;
     }
-
-    const { count } = await prisma.notification.updateMany({
-      where: { id: { in: ids }, userId: user.id, businessId, deletedAt: null },
-      data: { read: true },
-    });
-
-    return NextResponse.json({ updated: count });
+    return NextResponse.json({ notification: serialize(created), duplicate: false }, { status: 201 });
   } catch (err) {
     return toAuthError(err);
   }
