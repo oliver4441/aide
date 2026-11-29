@@ -918,6 +918,17 @@ export default function SettingsPage() {
         </Link>
       </div>
 
+      {/* AIDE-UX-06: Platform status */}
+      <div className="border border-rule p-6 bg-ground">
+        <h2 className="font-display text-lg font-black text-ink mb-4">Service Status</h2>
+        <p className="font-display text-sm text-secondary mb-4">
+          Platform health and incidents. Distinguish a platform issue from a local device or network problem.
+        </p>
+        <Link href="/status" className="np-btn np-btn--accent">
+          View System Status
+        </Link>
+      </div>
+
       {/* Organization Hierarchy */}
       <div className="border border-rule p-6 bg-ground">
         <h2 className="font-display text-lg font-black text-ink mb-4">Organization Hierarchy</h2>

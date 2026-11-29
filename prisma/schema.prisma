@@ -68,8 +68,10 @@ model User {
   // AIDE-19 / AIDE-03: immutable audit trail
   auditEvents AuditEvent[]
   suspendedCarts SuspendedCart[]
-  cashDrops     CashDrop[]
-  tillCounts    TillCount[]
+
+  // AIDE-13: cash office
+  tillCounts TillCount[]
+  cashDrops  CashDrop[]
 }
 
 // A business (shop, salon, store, etc.)
@@ -162,10 +164,8 @@ model Business {
 
   @@index([organizationId])
   suspendedCarts SuspendedCart[]
-
-  // AIDE-13: cash office
-  tillCounts TillCount[]
-  cashDrops  CashDrop[]
+  cashDrops     CashDrop[]
+  tillCounts    TillCount[]
 }
 
 // Legal entity / company that owns one or more businesses (branches / stores)
@@ -1983,12 +1983,78 @@ model SuspendedCart {
   @@index([businessId, terminalId])
 }
 
+/// A single service component on the public status page.
+model ServiceStatus {
+  id            String   @id @default(cuid())
+  key           String   @unique
+  label         String
+  state         String   @default("OPERATIONAL")
+  note          String?
+  lastCheckedAt DateTime?
+  updatedAt     DateTime @updatedAt
+
+  @@index([state, lastCheckedAt])
+}
+
+/// Platform incident (public summary only; no tenant data or stack traces).
+model PlatformIncident {
+  id         String   @id @default(cuid())
+  title      String
+  severity   String   @default("MINOR")
+  status     String   @default("INVESTIGATING")
+  components Json     @default("[]")
+  summary    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  resolvedAt DateTime?
+  published  Boolean  @default(true)
+  updates    IncidentUpdate[]
+
+  @@index([status, severity, createdAt])
+}
+
+/// Chronological, auditable update on an incident.
+model IncidentUpdate {
+  id          String           @id @default(cuid())
+  incident    PlatformIncident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  incidentId  String
+  status      String
+  message     String
+  authorId    String
+  authorEmail String
+  createdAt   DateTime         @default(now())
+
+  @@index([incidentId, createdAt])
+}
+
+/// Scheduled maintenance window.
+model MaintenanceWindow {
+  id             String   @id @default(cuid())
+  title          String
+  status         String   @default("SCHEDULED")
+  components     Json     @default("[]")
+  scheduledStart DateTime
+  scheduledEnd   DateTime
+  note           String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([status, scheduledStart])
+}
+
+/// Independent heartbeat row written by the health check schedule.
+model StatusHeartbeat {
+  id        String   @id @default(cuid())
+  checkedAt DateTime @default(now())
+
+  @@index([checkedAt])
+}
 
 // AIDE-13: denomination breakdown recorded when a till is counted at close.
 // One row per denomination; the shift close may post multiple rows (counts).
 model TillCount {
   id           String   @id @default(cuid())
-  denomination Decimal @db.Decimal(19, 4) // note/coin value
+  denomination Decimal @db.Decimal(19,4) // note/coin value
   quantity     Int
   createdAt    DateTime @default(now())
 
@@ -2008,7 +2074,7 @@ model TillCount {
 // tracked as its own cash-office line so safe and branch deposits reconcile.
 model CashDrop {
   id            String   @id @default(cuid())
-  amount        Decimal  @db.Decimal(19, 4)
+  amount        Decimal  @db.Decimal(19,4)
   destination   String   // SAFE | OFFICE | BANK_DEPOSIT
   reference     String?  // e.g. drop slip / deposit ticket number
   notes         String?

@@ -71,6 +71,13 @@ const NAV_ITEMS: Array<{
     icon: "★",
     permission: PERMISSIONS.VIEW_REVIEWS,
   },
+  {
+    href: "/dashboard/admin/status",
+    label: "Status",
+    icon: "◉",
+    permission: PERMISSIONS.MANAGE_STATUS,
+    exact: true,
+  },
 ];
 
 function isActive(pathname: string, href: string, exact?: boolean) {
