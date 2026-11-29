@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
   // a failure can never leave an account with no business attached.
   const user = await prisma.$transaction(async (tx) => {
     const created = await tx.user.create({
-      data: { name, email, passwordHash },
+      data: { name, email, passwordHash, onboardingStatus: "ELIGIBLE" },
       select: { id: true, email: true, name: true },
     });
 

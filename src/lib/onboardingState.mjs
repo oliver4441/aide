@@ -38,6 +38,20 @@ export function isOnboardingEligible(status) {
   return status === ONBOARDING_STATUSES.ELIGIBLE;
 }
 
+/**
+ * Single source of truth for the client gate. Fail closed: an API failure
+ * leaves `status` undefined and therefore shows nothing. BusinessGate owns the
+ * first-run sequence until the account actually has a business.
+ */
+export function shouldShowOnboarding(input) {
+  if (!input || typeof input !== "object") return false;
+  if (!input.email || input.role === "admin") return false;
+  if (!input.businessId) return false;
+  if (!isOnboardingEligible(input.status)) return false;
+  return input.localState !== ONBOARDING_STATUSES.DISMISSED
+    && input.localState !== ONBOARDING_STATUSES.COMPLETED;
+}
+
 export function resolveOnboardingStatus(currentStatus, requestedStatus) {
   if (currentStatus === ONBOARDING_STATUSES.COMPLETED) return ONBOARDING_STATUSES.COMPLETED;
   if (
