@@ -902,9 +902,14 @@ export default function SettingsPage() {
         <p className="font-display text-sm text-secondary mb-4">
           Search security and business events, export evidence and verify the tamper-evident hash chain.
         </p>
-        <Link href="/dashboard/settings/audit" className="np-btn np-btn--accent">
-          Open Audit History
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/dashboard/settings/audit" className="np-btn np-btn--accent">
+            Open Audit History
+          </Link>
+          <Link href="/dashboard/settings/audit/policy" className="np-btn np-btn">
+            Retention & Legal Holds
+          </Link>
+        </div>
       </div>
 
       {/* AIDE-UX-08: Sync health & recovery */}

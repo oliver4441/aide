@@ -83,6 +83,26 @@ export default function AuditPage() {
     window.location.href = `/api/audit?${params.toString()}`;
   };
 
+  const exportEvidence = async (signed: boolean) => {
+    try {
+      const res = await fetch(`/api/audit/evidence?${signed ? "sign=1" : ""}`);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        setError(data?.error || "Could not build evidence package");
+        return;
+      }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `aide-audit-evidence-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("Could not export evidence — please try again");
+    }
+  };
+
   return (
     <div className="space-y-6 font-reading">
       <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -116,6 +136,17 @@ export default function AuditPage() {
           </button>
           <button type="button" onClick={exportCsv} className="np-btn text-xs px-4 py-2">
             Export CSV
+          </button>
+          <button type="button" onClick={() => void exportEvidence(false)} className="np-btn text-xs px-4 py-2">
+            Export evidence (JSON)
+          </button>
+          <button
+            type="button"
+            onClick={() => void exportEvidence(true)}
+            title="HMAC-signed with a server secret so a third party can verify provenance"
+            className="np-btn text-xs px-4 py-2"
+          >
+            Signed evidence
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-3 border-t border-rule pt-3">

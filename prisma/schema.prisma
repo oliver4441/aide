@@ -72,6 +72,11 @@ model User {
   // AIDE-13: cash office
   tillCounts TillCount[]
   cashDrops  CashDrop[]
+
+  // AIDE-ENT-06 (phase 2): break-glass grants + legal holds
+  breakGlassGranted  BreakGlassGrant[] @relation("BreakGlassGrantor")
+  breakGlassReceived BreakGlassGrant[] @relation("BreakGlassGrantee")
+  legalHolds         LegalHold[]       @relation("LegalHoldActor")
 }
 
 // A business (shop, salon, store, etc.)
@@ -166,6 +171,10 @@ model Business {
   suspendedCarts SuspendedCart[]
   cashDrops     CashDrop[]
   tillCounts    TillCount[]
+
+  // AIDE-ENT-06 (phase 2): break-glass grants + legal holds
+  breakGlassGrants BreakGlassGrant[]
+  legalHolds       LegalHold[]    @relation("LegalHoldBusiness")
 }
 
 // Legal entity / company that owns one or more businesses (branches / stores)
@@ -199,6 +208,9 @@ model Organization {
 
   // AIDE-19 / AIDE-03: immutable audit trail
   auditEvents     AuditEvent[]
+
+  // AIDE-ENT-06 (phase 2): legal holds
+  legalHolds      LegalHold[] @relation("LegalHoldOrganization")
 }
 
 enum OrgStatus {
@@ -1551,6 +1563,77 @@ model AuditEvent {
   @@index([actorId, createdAt])
   @@index([entityType, entityId])
 }
+
+/// AIDE-ENT-06: retention & legal-hold policies for audit events.
+/// Per-tenant retention rules; legal holds override retention.
+model AuditRetentionPolicy {
+  id           String   @id @default(cuid())
+  businessId   String?  @unique
+  organizationId String?
+  minRetentionDays Int    @default(2555)  // 7 years default
+  maxRetentionDays Int?    // null = indefinite
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([organizationId])
+}
+
+/// AIDE-ENT-06: legal hold on specific audit events or ranges.
+/// When a legal hold is placed, covered events cannot be deleted even after retention expires.
+model LegalHold {
+  id             String   @id @default(cuid())
+  name           String   // e.g., "Litigation XYZ vs ABC"
+  description    String?
+  businessId     String?
+  organizationId String?
+  actorId        String?  // who placed the hold
+  scope          String   // "all" | "entityType" | "entityId" | "dateRange"
+  entityType     String?
+  entityId       String?
+  dateFrom       DateTime?
+  dateTo         DateTime?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  releasedAt     DateTime?
+
+  actor          User?      @relation("LegalHoldActor", fields: [actorId], references: [id], onDelete: SetNull)
+  business       Business?  @relation("LegalHoldBusiness", fields: [businessId], references: [id], onDelete: SetNull)
+  organization   Organization? @relation("LegalHoldOrganization", fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, active])
+  @@index([organizationId, active])
+  @@index([entityType, entityId])
+  @@index([dateFrom, dateTo])
+}
+
+/// AIDE-ENT-06: break-glass / privileged access grants.
+/// A short-lived, audited elevation that lets a designated owner or admin
+/// perform a restricted action under justification. Every grant and use is
+/// recorded (actor, target, reason, window, session). Grants may only be
+/// created while suspended/emergency conditions require escalation.
+model BreakGlassGrant {
+  id            String   @id @default(cuid())
+  grantorId     String?
+  granteeId     String?
+  targetRole    String   // coarse BusinessRole being granted
+  reason        String
+  reasonCode    String?  // e.g. "LOCKED_OUT", "STAFF_EMERGENCY", "SUSPENDED"
+  active        Boolean  @default(true)
+  expiresAt     DateTime?
+  usedAt        DateTime?
+  usedBy        String?
+  revokedAt     DateTime?
+  createdAt     DateTime @default(now())
+
+  grantor      User? @relation("BreakGlassGrantor", fields: [grantorId], references: [id], onDelete: SetNull)
+  grantee      User? @relation("BreakGlassGrantee", fields: [granteeId], references: [id], onDelete: SetNull)
+  business     Business? @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  businessId   String?
+
+  @@index([businessId, active])
+  @@index([granteeId, active])
+}
+
 
 // ENT-09: governed integration platform — machine credentials
 model ApiKey {
