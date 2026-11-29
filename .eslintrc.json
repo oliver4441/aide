@@ -3,5 +3,12 @@
   "rules": {
     "@next/next/no-img-element": "off"
   },
-  "ignorePatterns": ["node_modules/", ".next/", "out/", "android/", "electron/"]
+  "ignorePatterns": [
+    "node_modules/",
+    ".next/",
+    "out/",
+    "android/",
+    "electron/",
+    "src/**/*.d.mts"
+  ]
 }

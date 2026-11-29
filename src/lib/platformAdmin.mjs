@@ -26,6 +26,7 @@ export const PERMISSIONS = /** @type {const} */ ({
   REPLAY_EVENTS: "manage.events",
   RECORD_NOTES: "notes.create",
   EXPORT_DATA: "data.export",
+  MANAGE_STATUS: "manage.status",
 });
 
 const ALL_PERMISSIONS = Object.values(PERMISSIONS);
@@ -48,6 +49,7 @@ const ROLE_PERMISSIONS = {
   ADMIN: [
     ...READ_ONLY,
     PERMISSIONS.MANAGE_SUBSCRIPTIONS,
+    PERMISSIONS.MANAGE_STATUS,
     PERMISSIONS.RECORD_NOTES,
     PERMISSIONS.EXPORT_DATA,
   ],
