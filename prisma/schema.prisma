@@ -178,6 +178,10 @@ model Business {
 
   // AIDE-UX-08 (#162): device inventory + sync telemetry
   syncDevices      SyncDevice[]
+
+  // AIDE-15: branch price books
+  priceBooks PriceBook[]
+  productBarcodes ProductBarcode[]
 }
 
 // Legal entity / company that owns one or more businesses (branches / stores)
@@ -214,6 +218,9 @@ model Organization {
 
   // AIDE-ENT-06 (phase 2): legal holds
   legalHolds      LegalHold[] @relation("LegalHoldOrganization")
+
+  // AIDE-15: HQ price books (branch rows override via branchId)
+  priceBooks PriceBook[]
 }
 
 enum OrgStatus {
@@ -417,6 +424,10 @@ model Product {
   stockAdjustmentLines StockAdjustmentLine[]
   stockMovements    StockMovement[]
   transferLines     StockTransferLine[]
+
+  // AIDE-15: barcode registry + effective-dated price book lines
+  barcodes  ProductBarcode[]
+  priceBookLines PriceBookLine[]
 }
 
 // Sales transactions
@@ -2208,4 +2219,67 @@ model CashDrop {
 
   @@index([businessId, droppedAt])
   @@index([shiftId])
+}
+
+
+// AIDE-15: multiple barcodes per product (GTIN/EAN/UPC plus internal codes).
+// Lookup resolves the owning product and primary code; pack variants carry
+// their own product row and barcodes.
+model ProductBarcode {
+  id        String     @id @default(cuid())
+  code      String
+  type      String     @default("EAN13") // GTIN14 | EAN13 | UPC12 | INTERNAL
+  isPrimary Boolean    @default(false)
+  createdAt DateTime   @default(now())
+
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String
+  business  Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId String
+
+  @@unique([businessId, code])
+  @@index([productId])
+  @@index([businessId])
+}
+
+// AIDE-15: a named price list. Null branchId = the HQ/organization default;
+// a row with a branchId is that branch's override of the same code.
+model PriceBook {
+  id             String   @id @default(cuid())
+  name           String
+  code           String
+  branchId       String?
+  isDefault      Boolean  @default(false)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  branch         Business?    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  lines          PriceBookLine[]
+
+  @@unique([organizationId, code, branchId])
+  @@index([organizationId])
+  @@index([branchId])
+}
+
+// Effective-dated price of a product inside a price book. When more than one
+// line is active for a product, the one with the latest effectiveFrom wins
+// (deterministic), so future price changes can be staged in advance.
+model PriceBookLine {
+  id            String   @id @default(cuid())
+  price         Decimal  @db.Decimal(19, 4)
+  effectiveFrom DateTime @default(now())
+  effectiveTo   DateTime?
+  createdAt     DateTime @default(now())
+
+  priceBook     PriceBook @relation(fields: [priceBookId], references: [id], onDelete: Cascade)
+  priceBookId   String
+  product       Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId     String
+
+  @@unique([priceBookId, productId, effectiveFrom])
+  @@index([productId])
+  @@index([priceBookId])
 }
