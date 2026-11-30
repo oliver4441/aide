@@ -9,6 +9,7 @@ import { hasPermission, Permission } from "@/lib/rbac";
 import { selectPolicy } from "@/lib/approvalEngine.mjs";
 
 import { isAssignableShift } from "@/lib/shiftGuard";
+import { recordDeviceHeartbeat } from "@/lib/deviceTelemetry";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,14 @@ const syncMutationSchema = z.object({
 const syncBodySchema = z.object({
   businessId: z.string().nullable().optional(),
   deviceId: z.string().optional(),
+  device: z
+    .object({
+      deviceId: z.string().optional(),
+      deviceName: z.string().optional(),
+      platform: z.string().optional(),
+      appVersion: z.string().optional(),
+    })
+    .optional(),
   mutations: z.array(syncMutationSchema),
 });
 
@@ -45,7 +54,7 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    const { mutations, deviceId } = parsedBody.data;
+    const { mutations, deviceId, device } = parsedBody.data;
 
     const { user, businessId } = await requireBusiness(parsedBody.data.businessId ?? null, request);
     const membership = await prisma.businessMembership.findUnique({
@@ -109,6 +118,20 @@ export async function POST(request: NextRequest) {
         });
       }
     }
+
+    // AIDE-UX-08 (#162): persist a sanitized device heartbeat so the workspace
+    // can show which devices are syncing and when they last succeeded. The
+    // device row is business-scoped; failures are swallowed.
+    const outcomeOk = failed.length === 0 || synced > 0;
+    void recordDeviceHeartbeat(
+      businessId,
+      device ?? { deviceId },
+      {
+        ok: outcomeOk,
+        error: failed.length > 0 ? failed[0]?.error : undefined,
+        synced,
+      }
+    );
 
     return NextResponse.json({ synced, conflicts, failed });
   } catch (err) {

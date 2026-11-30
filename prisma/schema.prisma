@@ -175,6 +175,9 @@ model Business {
   // AIDE-ENT-06 (phase 2): break-glass grants + legal holds
   breakGlassGrants BreakGlassGrant[]
   legalHolds       LegalHold[]    @relation("LegalHoldBusiness")
+
+  // AIDE-UX-08 (#162): device inventory + sync telemetry
+  syncDevices      SyncDevice[]
 }
 
 // Legal entity / company that owns one or more businesses (branches / stores)
@@ -498,6 +501,38 @@ model SyncConflict {
   businessId    String
   createdAt     DateTime @default(now())
   resolvedAt    DateTime?
+}
+
+// AIDE-UX-08 (#162): server-side device enrollment + heartbeat telemetry.
+//
+// The sync client already sends a stable client-generated deviceId with every
+// POST /api/sync. Before this table existed the server discarded it, so a
+// workspace could never see which devices were syncing or when they last
+// succeeded. Each row is one registered device against one business. The
+// heartbeat is refreshed on every successful push (and on schedule via the
+// health API) so the device list stays accurate across restarts, reconnects
+// and expiration — no other tenant's records are ever readable.
+model SyncDevice {
+  id              String   @id @default(cuid())
+  businessId      String
+  deviceId        String
+  deviceName      String?
+  platform        String   @default("web") // web | android-signed | android-debug | ios | unknown
+  appVersion      String?
+  lastSeenAt      DateTime @default(now())
+  lastSuccessAt   DateTime?
+  lastErrorAt     DateTime?
+  lastError       String?  // sanitized, redacted classification only
+  status          String   @default("unknown") // online | stale | offline | unknown
+  mutationCount   Int      @default(0) // cumulative mutations pushed
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  business        Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, deviceId])
+  @@index([businessId, status])
+  @@index([businessId, lastSeenAt])
 }
 
 // In-app notification center (server side).
