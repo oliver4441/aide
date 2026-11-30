@@ -14,6 +14,11 @@ export interface SyncQueueItem {
   error?: string;
   /** Last time the outbox touched this row (retry bookkeeping only). */
   updatedAt?: string;
+  /**
+   * AIDE-UX-08: ISO timestamp before which this row must NOT be retried
+   * (bounded exponential backoff + jitter). Absent = eligible now.
+   */
+  nextAttemptAt?: string;
 }
 
 export interface SyncConflictRecord {

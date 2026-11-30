@@ -5,6 +5,7 @@ import {
   getSyncStatus as getBackfillStatus,
 } from './syncBackfill';
 import { classifyError, diagnosticRef, redactMessage } from './syncHealth.mjs';
+import { retryDelayMs } from './syncTelemetry.mjs';
 
 const SYNC_RETRY_THRESHOLD_MS = 60 * 60 * 1000;
 const SYNC_MAX_ATTEMPTS = 5;
@@ -17,6 +18,25 @@ function getDeviceId(): string {
     localStorage.setItem('aide_device_id', id);
   }
   return id;
+}
+
+/** AIDE-UX-08: thin device fingerprint for server-side telemetry (sanitized server-side). */
+function getDeviceMeta(): { deviceId: string; deviceName?: string; platform?: string; appVersion?: string } {
+  const deviceId = getDeviceId();
+  if (typeof window === 'undefined') return { deviceId };
+  const platform =
+    /Android/i.test(navigator.userAgent) ? 'android'
+      : /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'ios'
+        : 'web';
+  // Keep the name short and low-cardinality: OS + browser, no MAC/UUID.
+  const deviceName = [navigator.platform, navigator.productSub ? 'Web' : ''].filter(Boolean)
+    .join(' ').slice(0, 80) || undefined;
+  return {
+    deviceId,
+    deviceName: deviceName || undefined,
+    platform,
+    appVersion: undefined,
+  };
 }
 
 function getActiveBusinessId(): string | null {
@@ -169,8 +189,13 @@ class SyncEngine {
     let reachedServer = false;
     try {
       const allQueued = await db.syncQueue.orderBy('timestamp').toArray();
+      const nowMs = Date.now();
       const mutations = allQueued.filter(
-        (m) => m.status !== 'quarantined' && m.status !== 'synced'
+        (m) =>
+          m.status !== 'quarantined' &&
+          m.status !== 'synced' &&
+          // AIDE-UX-08: skip rows still inside their bounded backoff window.
+          (!m.nextAttemptAt || new Date(m.nextAttemptAt).getTime() <= nowMs)
       );
       attemptedMutations = mutations;
       if (mutations.length === 0) return { synced: 0, conflicts: [] };
@@ -180,7 +205,7 @@ class SyncEngine {
       const res = await fetch('/api/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ businessId, mutations, deviceId }),
+        body: JSON.stringify({ businessId, mutations, deviceId, device: getDeviceMeta() }),
       });
       reachedServer = true;
 
@@ -215,11 +240,14 @@ class SyncEngine {
       for (const m of failedMutations) {
         if (m.key === undefined) continue;
         const nextAttempts = Number(m.attempts ?? 0) + 1;
+        const quarantined = nextAttempts >= SYNC_MAX_ATTEMPTS;
         await db.syncQueue.update(m.key, {
-          status: nextAttempts >= SYNC_MAX_ATTEMPTS ? 'quarantined' : 'retry',
+          status: quarantined ? 'quarantined' : 'retry',
           attempts: nextAttempts,
           updatedAt: nowIso,
           error: failedReason.get(`${m.table}:${m.recordId}`) ?? 'Rejected by server',
+          // AIDE-UX-08: bounded exponential backoff + jitter before next try.
+          nextAttemptAt: quarantined ? undefined : new Date(Date.now() + retryDelayMs(nextAttempts - 1)).toISOString(),
         });
       }
 
@@ -266,6 +294,8 @@ class SyncEngine {
               attempts: nextAttempts,
               updatedAt: now,
               error: classified.message,
+              // AIDE-UX-08: backoff before next attempt (only for non-quarantined).
+              nextAttemptAt: permanent ? undefined : new Date(Date.now() + retryDelayMs(nextAttempts - 1)).toISOString(),
             },
           };
         });

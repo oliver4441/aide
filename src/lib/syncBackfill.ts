@@ -8,6 +8,7 @@
 
 import db, { SyncQueueItem } from './db';
 import { syncEngine } from './sync';
+import { retryDelayMs } from './syncTelemetry.mjs';
 
 function activeBusinessId(): string {
   if (typeof window === 'undefined') return '';
@@ -120,7 +121,12 @@ export async function processStaleQueue(options: BackfillOptions = {}): Promise<
     const pending = await db.syncQueue
       .where('status')
       .anyOf(['pending', 'retry'])
-      .and((item) => toDate(item.updatedAt || item.timestamp).getTime() < cutoffMs)
+      .and(
+        (item) =>
+          toDate(item.updatedAt || item.timestamp).getTime() < cutoffMs &&
+          // AIDE-UX-08: respect bounded exponential backoff + jitter
+          (!item.nextAttemptAt || new Date(item.nextAttemptAt).getTime() <= now)
+      )
       .toArray();
 
     let attempts = 0;
@@ -180,6 +186,8 @@ export async function processStaleQueue(options: BackfillOptions = {}): Promise<
           status: 'retry',
           attempts: nextAttempts,
           updatedAt: isoNow(),
+          // AIDE-UX-08: bounded exponential backoff + jitter
+          nextAttemptAt: new Date(now + retryDelayMs(nextAttempts - 1)).toISOString(),
         });
         failed++;
       }
