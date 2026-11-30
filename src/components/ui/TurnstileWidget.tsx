@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef } from "react";
 interface TurnstileWidgetProps {
   action: "login" | "signup";
   onToken: (token: string | null) => void;
+  /** Called with the Turnstile error code, or with no code on script load failure. */
+  onError?: (code?: number) => void;
 }
 
 declare global {
@@ -43,13 +45,16 @@ export interface TurnstileHandle {
 export default function TurnstileWidget({
   action,
   onToken,
+  onError,
   handleRef,
 }: TurnstileWidgetProps & { handleRef?: React.MutableRefObject<TurnstileHandle | null> }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | undefined>(undefined);
   const onTokenRef = useRef(onToken);
+  const onErrorRef = useRef(onError);
   const waitersRef = useRef<Array<(t: string | null) => void>>([]);
   onTokenRef.current = onToken;
+  onErrorRef.current = onError;
 
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -72,14 +77,22 @@ export default function TurnstileWidget({
         sitekey: siteKey,
         action,
         theme: "auto",
-        callback: emit,
-        "expired-callback": () => emit(null),
-        "error-callback": () => emit(null),
-      });
+          callback: emit,
+          "expired-callback": () => emit(null),
+          "error-callback": (code?: number) => {
+            emit(null);
+            onErrorRef.current?.(code);
+            // Returning true tells Turnstile we handled the error, so it does
+            // not log its own warning for every retry (console noise).
+            return true;
+          },
+        });
     };
 
+    const onScriptError = () => onErrorRef.current?.();
     const cleanup = () => {
       script?.removeEventListener("load", render);
+      script?.removeEventListener("error", onScriptError);
       if (widgetIdRef.current && window.turnstile) {
         window.turnstile.remove(widgetIdRef.current);
       }
@@ -96,6 +109,7 @@ export default function TurnstileWidget({
     script.async = true;
     script.defer = true;
     script.addEventListener("load", render);
+    script.addEventListener("error", onScriptError);
     document.head.appendChild(script);
 
     return cleanup;
