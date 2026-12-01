@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight, Bell, Box, Building2, Calculator, FileText, FolderKanban,
-  HelpCircle, LayoutDashboard, LineChart, Package, RefreshCw, Search, Settings,
+  HelpCircle, LayoutDashboard, LineChart, Minimize2, Maximize2, Package, RefreshCw, Search, Settings,
   Shield, ShoppingCart, Star, UserPlus, Users, Wallet, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -94,6 +94,7 @@ export default function GlobalSearchOverlay({ open, onClose }: { open: boolean; 
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [data, setData] = useState<ApiResponse | null>(null);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [compact, setCompact] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seqRef = useRef(0);
@@ -105,6 +106,7 @@ export default function GlobalSearchOverlay({ open, onClose }: { open: boolean; 
     setState("idle");
     setData(null);
     setActiveIndex(-1);
+    setCompact(false);
     requestAnimationFrame(() => inputRef.current?.focus());
   }, [open]);
 
@@ -251,7 +253,7 @@ export default function GlobalSearchOverlay({ open, onClose }: { open: boolean; 
     >
       {open && <div className="absolute inset-0 bg-ink/20" onClick={onClose} />}
       <div className="relative w-full max-w-xl border border-rule bg-ground shadow-xl">
-        <div className="flex items-center gap-3 border-b border-rule px-4">
+        <div className="flex items-center gap-2 border-b border-rule px-4">
           <Search className="h-4 w-4 shrink-0 text-secondary" />
           <input
             ref={inputRef}
@@ -266,12 +268,19 @@ export default function GlobalSearchOverlay({ open, onClose }: { open: boolean; 
             aria-autocomplete="list"
             className="h-14 w-full bg-transparent text-base text-ink outline-none placeholder:text-secondary"
           />
+          <button
+            onClick={() => setCompact(!compact)}
+            aria-label={compact ? "Expand search results" : "Minimize search results"}
+            className="shrink-0 text-secondary hover:text-ink"
+          >
+            {compact ? <Maximize2 className="h-5 w-5" /> : <Minimize2 className="h-5 w-5" />}
+          </button>
           <button onClick={onClose} aria-label="Close search" className="shrink-0 text-secondary hover:text-ink">
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div id="global-search-results" className="max-h-[min(56vh,460px)] overflow-y-auto">
+        <div id="global-search-results" className={cn("overflow-y-auto", compact ? "max-h-[180px]" : "max-h-[min(40vh,320px)]")}>
           {!query.trim() ? (
             <div className="px-4 py-3">
               <p className="pb-2 text-[10px] font-black uppercase tracking-widest text-secondary">Quick pages</p>
