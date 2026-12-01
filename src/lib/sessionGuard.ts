@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { sessionVersionMatches, nextTokenVersion } from "./sessionGuard.mjs";
+import { sessionVersionMatches, nextTokenVersion } from "./sessionGuardCore.mjs";
 
 /**
  * Server-side session revocation (AIDE-03). A credential is current only while

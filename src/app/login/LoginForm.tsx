@@ -22,6 +22,7 @@ export default function LoginForm() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaError, setCaptchaError] = useState("");
   // AIDE-ENT-04: the MFA challenge is discovered by a public status pre-flight
   // before sign-in, so the password is never sent without a code when one is
   // required.
@@ -36,6 +37,10 @@ export default function LoginForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    if (captchaError) {
+      setError(captchaError);
+      return;
+    }
 
     if (isSignUp && password.length < 8) {
       setError("Password must be at least 8 characters.");
@@ -119,6 +124,7 @@ export default function LoginForm() {
       email,
       password,
       captchaToken: loginToken ?? "",
+      captchaAction: isSignUp ? "signup" : "login",
       mfaCode: mfaRequired ? mfaCode.replace(/\s/g, "") : "",
       redirect: false,
     });
@@ -269,7 +275,18 @@ export default function LoginForm() {
 
             <TurnstileWidget
               action={isSignUp ? "signup" : "login"}
-              onToken={setCaptchaToken}
+              onToken={(token) => {
+                setCaptchaToken(token);
+                if (token) setCaptchaError("");
+              }}
+              onError={(code) => {
+                setCaptchaToken(null);
+                setCaptchaError(
+                  code
+                    ? "Security check failed. Please refresh the page and try again."
+                    : "Security check is unavailable. Please check your connection and try again."
+                );
+              }}
               handleRef={turnstileRef}
             />
 
@@ -309,6 +326,7 @@ export default function LoginForm() {
               onClick={() => {
                 setMode(isSignUp ? "signin" : "signup");
                 setError("");
+                setCaptchaError("");
                 setCaptchaToken(null);
                 turnstileRef.current?.reset();
               }}

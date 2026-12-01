@@ -55,6 +55,10 @@ export const authOptions: NextAuthOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
         captchaToken: { label: "Security check", type: "text" },
+        // The widget action is bound to the token. After signup the form
+        // obtains a fresh "signup" token for the automatic credentials login,
+        // so the verifier must check that same action rather than "login".
+        captchaAction: { label: "Security check action", type: "text" },
         // AIDE-ENT-04: TOTP or backup code. Empty when a code is not needed.
         mfaCode: { label: "Two-factor code", type: "text" },
       },
@@ -64,9 +68,11 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Invalid credentials")
         }
 
+        const requestedAction = (credentials as any).captchaAction;
+        const captchaAction = requestedAction === "signup" ? "signup" : "login";
         const captcha = await verifyTurnstile(
           (credentials as any).captchaToken,
-          "login"
+          captchaAction
         )
         if (!captcha.ok) throw new Error(captcha.error ?? "Security check failed")
 

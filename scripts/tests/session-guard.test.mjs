@@ -4,7 +4,7 @@ import {
   sessionVersionMatches,
   nextTokenVersion,
   INITIAL_TOKEN_VERSION,
-} from "../../src/lib/sessionGuard.mjs";
+} from "../../src/lib/sessionGuardCore.mjs";
 
 test("a current version passes; stale and malformed versions are rejected", () => {
   assert.equal(sessionVersionMatches(0, 0), true);
