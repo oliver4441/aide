@@ -98,7 +98,7 @@ export default function FallowLanding() {
         style={{
           height: `${STAGE_HEIGHTS[0]}svh`,
           position: "relative",
-          scrollSnap: "start",
+          scrollSnapAlign: "start",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -172,7 +172,7 @@ export default function FallowLanding() {
         style={{
           height: `${STAGE_HEIGHTS[1]}svh`,
           position: "relative",
-          scrollSnap: "start",
+          scrollSnapAlign: "start",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -210,7 +210,7 @@ export default function FallowLanding() {
         style={{
           height: `${STAGE_HEIGHTS[2]}svh`,
           position: "relative",
-          scrollSnap: "start",
+          scrollSnapAlign: "start",
           overflow: "hidden",
           background: PALETTE.cream,
           color: PALETTE.ink,
@@ -275,7 +275,7 @@ export default function FallowLanding() {
         style={{
           height: `${STAGE_HEIGHTS[3]}svh`,
           position: "relative",
-          scrollSnap: "start",
+          scrollSnapAlign: "start",
           overflow: "hidden",
           background: PALETTE.offWhite,
           color: PALETTE.ink,
@@ -334,7 +334,7 @@ export default function FallowLanding() {
         style={{
           height: `${STAGE_HEIGHTS[4]}svh`,
           position: "relative",
-          scrollSnap: "start",
+          scrollSnapAlign: "start",
           overflow: "hidden",
           background: PALETTE.darkLoam,
           color: PALETTE.offWhite,
