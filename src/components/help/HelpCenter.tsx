@@ -117,6 +117,13 @@ export default function HelpCenter({ open, onClose }: HelpCenterProps) {
               type="button"
               onClick={() => {
                 onClose();
+                try {
+                  for (const key of Object.keys(localStorage)) {
+                    if (key.startsWith("aide_onboarding_state_")) localStorage.removeItem(key);
+                  }
+                } catch {
+                  // storage unavailable; server state still drives the flow
+                }
                 fetch("/api/onboarding", {
                   method: "PATCH",
                   headers: { "Content-Type": "application/json" },
