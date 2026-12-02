@@ -403,6 +403,12 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => {
+                  try {
+                    const email = session?.user?.email;
+                    if (email) localStorage.removeItem(`aide_onboarding_state_${email}`);
+                  } catch {
+                    // storage unavailable; server state still drives the flow
+                  }
                   fetch("/api/onboarding", {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
