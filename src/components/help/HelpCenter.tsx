@@ -111,6 +111,24 @@ export default function HelpCenter({ open, onClose }: HelpCenterProps) {
             ))}
           </div>
 
+          {/* Onboarding replay */}
+          <div className="mb-4">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                fetch("/api/onboarding", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ status: "ELIGIBLE" }),
+                }).then(() => window.location.reload());
+              }}
+              className="np-btn text-sm px-4 py-2"
+            >
+              Restart onboarding
+            </button>
+          </div>
+
           {/* Mini Business Guide */}
           <p className="text-[10px] font-display font-black uppercase tracking-widest text-secondary mb-2">
             Run your business in 5 steps

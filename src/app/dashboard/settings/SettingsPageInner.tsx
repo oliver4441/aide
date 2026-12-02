@@ -399,6 +399,21 @@ export default function SettingsPage() {
                 <div className="text-xs text-secondary">{session?.user?.email}</div>
               </div>
             </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  fetch("/api/onboarding", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ status: "ELIGIBLE" }),
+                  }).then(() => window.location.reload());
+                }}
+                className="np-btn text-xs px-3 py-1.5"
+              >
+                Restart onboarding
+              </button>
+            </div>
             <div className="flex gap-2">
               <button
                 type="button"
