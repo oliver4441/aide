@@ -3,21 +3,21 @@ import DownloadsClient from "./DownloadsClient";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Download Aide — PWA & Android APK",
+  title: "Download Aide — PWA, Android APK & Desktop",
   description:
-    "Download the Aide Android APK, see every published version with file sizes and SHA-256 checksums, and follow step-by-step install instructions. iOS and desktop users can install Aide as a PWA from the browser.",
+    "Install Aide as a PWA, download the verified Android APK or a desktop build for Windows, macOS and Linux. Browse live GitHub releases, SHA-256 checksums and the full changelog in one place.",
   alternates: {
     canonical: `${SITE_URL}/downloads`,
   },
   openGraph: {
-    title: "Download Aide — PWA & Android APK",
-    description: "Get Aide as an installable PWA, an Android APK, with verified SHA-256 checksums.",
+    title: "Download Aide — PWA, Android APK & Desktop",
+    description: "PWA, verified Android APK and desktop builds with live GitHub releases and changelog.",
     images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "Aide — Download" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Download Aide — PWA & Android APK",
-    description: "Get Aide as an installable PWA, an Android APK, with verified SHA-256 checksums.",
+    title: "Download Aide — PWA, Android APK & Desktop",
+    description: "PWA, verified Android APK and desktop builds with live GitHub releases and changelog.",
     images: ["/og.jpg"],
   },
 };

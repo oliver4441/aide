@@ -24,6 +24,7 @@ export async function GET() {
     const releases = (Array.isArray(raw) ? raw : [])
       .map((r: any) => ({
         tag: r.tag_name ?? null,
+        family: /^desktop-v/i.test(r.tag_name ?? "") ? "desktop" : "android",
         version: parseVersion(r.tag_name),
         versionCode: parseVersionCode(r.tag_name, r.name),
         name: r.name ?? r.tag_name ?? null,

@@ -112,8 +112,8 @@ export function pickDesktopAssetForOs(
 
   // Linux: AppImage first (no install needed), then deb.
   return (
-    pick((n) => n.endsWith(".AppImage") && !n.includes("arm64")) ??
-    pick((n) => n.endsWith(".AppImage")) ??
+    pick((n) => n.endsWith(".appimage") && !n.includes("arm64")) ??
+    pick((n) => n.endsWith(".appimage")) ??
     pick((n) => n.endsWith(".deb") && !n.includes("arm64")) ??
     pick((n) => n.endsWith(".deb"))
   );
