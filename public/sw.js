@@ -1,7 +1,6 @@
-const VERSION = "v6";
+const VERSION = "v7";
 const CACHE_NAME = `aide-${VERSION}`;
 const OFFLINE_PAGE = "/offline.html";
-const NETWORK_TIMEOUT = 3000;
 
 const STATIC_ASSETS = [
   "/",
@@ -10,22 +9,61 @@ const STATIC_ASSETS = [
   "/logo.jpg",
 ];
 
-function timeoutFetch(request, timeout = NETWORK_TIMEOUT) {
-  return Promise.race([
-    fetch(request),
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error("Network timeout")), timeout),
-    ),
-  ]);
+function cacheResponse(event, request, response) {
+  if (!response || !response.ok) return;
+  const copy = response.clone();
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.put(request, copy))
+      .catch(() => {}),
+  );
+}
+
+async function networkFirst(event, request) {
+  try {
+    const response = await fetch(request);
+    cacheResponse(event, request, response);
+    return response;
+  } catch {
+    return (
+      (await caches.match(request)) ||
+      (await caches.match(OFFLINE_PAGE)) ||
+      Response.error()
+    );
+  }
+}
+
+async function cacheFirst(event, request) {
+  const cached = await caches.match(request);
+  if (cached) return cached;
+  try {
+    const response = await fetch(request);
+    cacheResponse(event, request, response);
+    return response;
+  } catch {
+    return cached || Response.error();
+  }
+}
+
+async function staleWhileRevalidate(event, request) {
+  const cached = await caches.match(request);
+  const network = fetch(request)
+    .then((response) => {
+      cacheResponse(event, request, response);
+      return response;
+    })
+    .catch(() => cached || Response.error());
+  return cached || network;
 }
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(STATIC_ASSETS)),
-    // No skipWaiting here — UpdatePrompt controls activation
+      .then((cache) => Promise.allSettled(STATIC_ASSETS.map((path) => cache.add(path)))),
   );
+  // No skipWaiting here — UpdatePrompt controls activation.
 });
 
 self.addEventListener("message", (event) => {
@@ -39,11 +77,7 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key !== CACHE_NAME)
-            .map((key) => caches.delete(key)),
-        ),
+        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
       )
       .then(() => self.clients.claim()),
   );
@@ -53,65 +87,28 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Never store authenticated API responses in CacheStorage; IndexedDB is the offline store.
-  if (url.pathname.startsWith("/api/")) {
-    return;
-  }
+  // Only same-origin GET requests can be cached. This excludes POST mutations,
+  // chrome-extension:// URLs and third-party origins, which CacheStorage rejects.
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
-  // Navigation: network-first with timeout → offline page
+  // Authenticated API responses belong in IndexedDB, never CacheStorage.
+  if (url.pathname.startsWith("/api/")) return;
+
   if (request.mode === "navigate") {
-    event.respondWith(
-      timeoutFetch(request)
-        .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          return response;
-        })
-        .catch(() =>
-          caches.match(request).then((cached) => cached || caches.match(OFFLINE_PAGE)),
-        ),
-    );
+    event.respondWith(networkFirst(event, request));
     return;
   }
 
-  // Static assets (CSS/JS/fonts): cache-first, fallback to network
-  if (
+  const isStatic =
     request.destination === "style" ||
     request.destination === "script" ||
     request.destination === "font" ||
-    url.pathname.endsWith(".js") ||
-    url.pathname.endsWith(".css") ||
-    url.pathname.endsWith(".woff2")
-  ) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) return cached;
-        return timeoutFetch(request, 5000).then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        });
-      }),
-    );
+    /\.(js|css|woff2?|map)$/i.test(url.pathname);
+
+  if (isStatic) {
+    event.respondWith(cacheFirst(event, request));
     return;
   }
 
-  // Everything else: stale-while-revalidate
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      const fetchPromise = timeoutFetch(request, 5000)
-        .then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        })
-        .catch(() => cached);
-
-      return cached || fetchPromise;
-    }),
-  );
+  event.respondWith(staleWhileRevalidate(event, request));
 });
