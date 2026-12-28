@@ -13,9 +13,14 @@ export function getDeviceType(): DeviceType {
   if (userAgent.includes("iphone") || userAgent.includes("ipad") || userAgent.includes("ipod")) {
     return "ios";
   }
-  if (platform.includes("win")) return "windows";
-  if (platform.includes("mac")) return "macos";
-  if (platform.includes("linux")) return "linux";
+  if (platform.includes("mac") && navigator.maxTouchPoints > 1) {
+    return "ios";
+  }
+  if (platform.includes("win") || userAgent.includes("windows")) return "windows";
+  if (platform.includes("mac") || userAgent.includes("macintosh") || userAgent.includes("mac os x")) {
+    return "macos";
+  }
+  if (platform.includes("linux") || userAgent.includes("linux")) return "linux";
   if (typeof window !== "undefined" && window.screen?.availWidth > 768) return "desktop";
   return "unknown";
 }

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import DownloadsClient from "./DownloadsClient";
 import { SITE_URL } from "@/lib/site";
+import { fetchAllReleases } from "@/lib/releases";
+
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Download Aide — PWA, Android APK & Desktop",
@@ -22,6 +25,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default function DownloadsPage() {
-  return <DownloadsClient />;
+export default async function DownloadsPage() {
+  const initialReleases = await fetchAllReleases();
+  return <DownloadsClient initialReleases={initialReleases} />;
 }
