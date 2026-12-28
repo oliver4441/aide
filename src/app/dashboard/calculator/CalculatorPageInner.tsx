@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 type Op = "+" | "-" | "×" | "÷";
 
@@ -174,26 +175,21 @@ export default function CalculatorPageInner() {
     return () => window.removeEventListener("keydown", handler);
   }, [inputDigit, inputDot, chooseOp, equals, backspace, clearAll, percent]);
 
-  const numBtn =
-    "h-14 sm:h-16  bg-ground text-ink text-xl font-semibold hover:bg-rule/15 select-none";
-  const utilBtn =
-    "h-14 sm:h-16  bg-ground text-secondary text-lg font-semibold hover:bg-rule/15 select-none";
-  const opBtn =
-    "h-14 sm:h-16  bg-accent/10 text-accent text-xl font-semibold hover:bg-accent/20 select-none";
-  const eqBtn =
-    "h-14 sm:h-16  bg-accent text-ground text-xl font-bold hover:bg-ink   select-none";
+  const numBtn = "dash-calc-key";
+  const utilBtn = "dash-calc-key dash-calc-key--util";
+  const opBtn = "dash-calc-key dash-calc-key--op";
+  const eqBtn = "dash-calc-key dash-calc-key--eq";
 
   return (
-    <div className="max-w-md mx-auto">
-      <div className="mb-6">
-        <h1 className="font-display text-2xl md:text-3xl font-black text-ink">Calculator</h1>
-        <p className="text-secondary text-sm mt-1">
-          Quick maths — works offline. Tap the copy button to paste a result into a sale.
-        </p>
-      </div>
+    <div className="dash-page mx-auto w-full max-w-lg space-y-6">
+      <PageHeader
+        kicker="Tools"
+        title="Calculator"
+        description="Quick maths — works offline. Tap the copy button to paste a result into a sale."
+      />
 
       {/* Display */}
-      <div className="bg-ground border border-rule p-5 mb-4">
+      <div className="dash-page-panel">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-sm text-secondary h-5 truncate font-mono" aria-live="polite">
@@ -210,7 +206,7 @@ export default function CalculatorPageInner() {
           <button
             onClick={copyResult}
             title="Copy result"
-            className="shrink-0 mt-1 w-9 h-9 bg-ground text-secondary hover:text-accent hover:bg-rule/15 flex items-center justify-center"
+            className="dash-calc-key shrink-0 mt-1 !h-9 !w-9 !rounded-xl !text-base"
           >
             {copied ? (
               <svg className="w-4 h-4 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>

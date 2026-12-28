@@ -27,6 +27,7 @@ import {
   IMPORT_LIMITS,
 } from "@/lib/importEngine.mjs";
 import { cn } from "@/lib/utils";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 type Entity = "products" | "customers" | "sales";
 type Tab = "new" | "history";
@@ -356,32 +357,30 @@ export default function ImportPageInner() {
   const stepIndex = STEP_LABELS.findIndex((s) => s.key === step);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-rule pb-6">
-        <div>
-          <p className="np-kicker mb-1">Data Migration</p>
-          <h1 className="font-display text-2xl md:text-3xl font-black text-ink mb-1">Data Import</h1>
-          <p className="font-display text-sm text-secondary">
-            Bring historical data in from CSV or Excel — column mapping, dry-run validation,
-            duplicate handling and one-click undo.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setTab("new")}
-            className={cn("np-btn", tab === "new" && "np-btn--accent")}
-          >
-            <Upload className="w-4 h-4" /> New Import
-          </button>
-          <button
-            onClick={() => setTab("history")}
-            className={cn("np-btn", tab === "history" && "np-btn--accent")}
-          >
-            <History className="w-4 h-4" /> Import History
-          </button>
-        </div>
-      </div>
+    <div className="dash-page space-y-6">
+      <PageHeader
+        kicker="Data Migration"
+        title="Data Import"
+        description="Bring historical data in from CSV or Excel — column mapping, dry-run validation, duplicate handling and one-click undo."
+        actions={
+          <>
+            <button
+              onClick={() => setTab("new")}
+              aria-pressed={tab === "new"}
+              className={cn("np-btn", tab === "new" && "np-btn--accent")}
+            >
+              <Upload className="w-4 h-4" /> New Import
+            </button>
+            <button
+              onClick={() => setTab("history")}
+              aria-pressed={tab === "history"}
+              className={cn("np-btn", tab === "history" && "np-btn--accent")}
+            >
+              <History className="w-4 h-4" /> Import History
+            </button>
+          </>
+        }
+      />
 
       {tab === "new" && (
         <>
@@ -411,7 +410,7 @@ export default function ImportPageInner() {
                   <button
                     key={option.key}
                     onClick={() => startEntity(option.key)}
-                    className="border border-rule p-6 text-left hover:border-ink transition-colors group"
+                    className="dash-pos-product group"
                   >
                     <Icon className="w-8 h-8 text-secondary group-hover:text-ink mb-3" strokeWidth={1.5} />
                     <h2 className="font-display text-lg font-black text-ink">{option.title}</h2>
@@ -431,7 +430,7 @@ export default function ImportPageInner() {
           {/* STEP 2 — file */}
           {step === "file" && (
             <div className="space-y-4">
-              <div className="border border-rule border-dashed p-8 text-center">
+              <div className="dash-page-panel is-dashed is-spacious text-center">
                 <FileSpreadsheet className="w-10 h-10 text-secondary mx-auto mb-3" strokeWidth={1.5} />
                 <p className="font-display text-base font-bold text-ink">
                   Choose a CSV or Excel file
@@ -468,7 +467,7 @@ export default function ImportPageInner() {
               </div>
 
               {parsed && sheet && (
-                <div className="border border-rule p-4 space-y-4">
+                <div className="dash-page-panel space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="font-display text-sm font-bold text-ink flex items-center gap-2">
@@ -541,7 +540,7 @@ export default function ImportPageInner() {
           {/* STEP 3 — mapping */}
           {step === "map" && sheet && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 border border-rule p-4">
+              <div className="dash-page-panel flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="font-display text-sm font-bold text-ink">Map columns to {entity === "products" ? "products" : "customers"} fields</p>
                   <p className="font-display text-xs text-secondary mt-0.5">
@@ -553,7 +552,7 @@ export default function ImportPageInner() {
                 </button>
               </div>
 
-              <div className="border border-rule divide-y divide-rule">
+              <div className="dash-list">
                 {fieldDefs.map((def: any) => {
                   const value = mapping[def.key];
                   const mapped = value !== null && value !== undefined;
@@ -620,7 +619,7 @@ export default function ImportPageInner() {
           {step === "review" && sheet && (
             <div className="space-y-4">
               {!dryRun && (
-                <div className="border border-rule p-6 text-center space-y-3">
+                <div className="dash-page-panel text-center space-y-3">
                   <p className="font-display text-sm text-secondary">
                     Run a dry run first. Nothing is written to your books until you confirm — you will see
                     row-level errors, duplicates and exactly what will be created.
@@ -658,7 +657,7 @@ export default function ImportPageInner() {
                       { label: "Duplicates", value: dryRun.duplicateCount },
                       { label: "Errors", value: dryRun.errorCount },
                     ].map((card) => (
-                      <div key={card.label} className="border border-rule p-3 text-center">
+                      <div key={card.label} className="dash-page-panel text-center">
                         <p className="font-display text-2xl font-black text-ink">{card.value}</p>
                         <p className="font-display text-[10px] uppercase tracking-wider text-secondary mt-1">{card.label}</p>
                       </div>
@@ -666,7 +665,7 @@ export default function ImportPageInner() {
                   </div>
 
                   {/* Duplicate strategy */}
-                  <div className="border border-rule p-4">
+                  <div className="dash-page-panel">
                     <p className="font-display text-sm font-bold text-ink mb-2">Duplicates</p>
                     <div className="space-y-2">
                       <label className="flex items-start gap-2 font-display text-sm text-ink cursor-pointer">
@@ -700,7 +699,7 @@ export default function ImportPageInner() {
 
                   {/* Problem rows */}
                   {(dryRun.errorCount > 0 || dryRun.duplicateCount > 0) && (
-                    <div className="border border-rule">
+                    <div className="dash-page-panel dash-page-panel--flush">
                       <div className="flex items-center justify-between px-4 py-2 border-b border-rule">
                         <p className="font-display text-xs font-bold uppercase tracking-wider text-secondary">
                           Rows needing attention ({dryRun.errorCount + dryRun.duplicateCount})
@@ -772,7 +771,7 @@ export default function ImportPageInner() {
 
           {/* STEP 5 — done */}
           {step === "done" && result && (
-            <div className="border border-rule p-8 text-center space-y-4">
+            <div className="dash-page-panel is-spacious text-center space-y-4">
               <CheckCircle2 className="w-12 h-12 text-accent mx-auto" strokeWidth={1.5} />
               <div>
                 <h2 className="font-display text-xl font-black text-ink">Import complete</h2>
@@ -787,7 +786,7 @@ export default function ImportPageInner() {
                   { label: "Skipped", value: result.skippedCount ?? 0 },
                   { label: "Failed", value: result.failedCount ?? 0 },
                 ].map((card) => (
-                  <div key={card.label} className="border border-rule p-3">
+                  <div key={card.label} className="dash-page-panel">
                     <p className="font-display text-2xl font-black text-ink">{card.value}</p>
                     <p className="font-display text-[10px] uppercase tracking-wider text-secondary">{card.label}</p>
                   </div>
@@ -838,7 +837,7 @@ export default function ImportPageInner() {
             </div>
           )}
           {!loadingHistory && batches && batches.length === 0 && (
-            <div className="border border-rule p-8 text-center">
+            <div className="dash-empty border p-8 text-center">
               <p className="font-display text-sm text-secondary">
                 No imports yet. Your first import will appear here with a full audit trail.
               </p>
@@ -847,11 +846,11 @@ export default function ImportPageInner() {
               </button>
             </div>
           )}
-          <div className="space-y-0">
+          <div className="dash-list">
             {batches?.map((batch) => {
               const undoable = batch.status === "COMPLETED" && batch.createdCount + batch.updatedCount > 0;
               return (
-                <div key={batch.id} className="flex items-start justify-between gap-4 border-b border-rule py-4">
+                <div key={batch.id} className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-display text-sm font-black text-ink truncate">{batch.fileName}</span>
@@ -945,7 +944,7 @@ export default function ImportPageInner() {
       )}
 
       {/* Footer note */}
-      <p className="font-display text-[10px] text-secondary border-t border-rule pt-4">
+      <p className="dash-page-footer font-display">
         Imported products and customers appear everywhere else in Aide immediately (inventory, POS, customers, invoices).{" "}
         <Link href="/dashboard/inventory" className="text-accent hover:underline">Go to inventory</Link> ·{" "}
         <Link href="/dashboard/customers" className="text-accent hover:underline">Go to customers</Link>

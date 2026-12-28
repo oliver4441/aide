@@ -12,6 +12,7 @@ import {
 import type { SaleRecord, SaleItemRecord } from "@/lib/db";
 import { printReceipt } from "@/components/receipt/PrintReceipt";
 import { ProductRecord } from "@/lib/db";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 interface CartItem {
   productId: string;
@@ -182,11 +183,12 @@ export default function POSPage() {
   };
 
   return (
-    <div className="space-y-8 font-reading">
-      <div>
-        <h1 className="font-display text-2xl md:text-3xl font-black text-ink">New Sale</h1>
-        <p className="font-display text-sm text-secondary mt-1">Tap products to add to cart</p>
-      </div>
+    <div className="dash-page space-y-8 font-reading">
+      <PageHeader
+        kicker="Point of Sale"
+        title="New Sale"
+        description="Tap products to add to cart — works offline, ready to print or share."
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Product Grid */}
@@ -216,11 +218,8 @@ export default function POSPage() {
                   <button
                     key={product.id}
                     onClick={() => addToCart(product)}
-                    className={`p-4 border text-left font-display ${
-                      inCart
-                        ? "border-ink bg-ground"
-                        : "border-rule hover:border-ink hover:bg-ground"
-                    }`}
+                    aria-pressed={Boolean(inCart)}
+                    className="dash-pos-product font-display"
                   >
                     <div className="text-sm font-black text-ink mb-1 truncate">{product.name}</div>
                     <div className="flex items-center justify-between">
@@ -253,7 +252,7 @@ export default function POSPage() {
         </div>
 
         {/* Cart */}
-        <div className="border border-rule bg-ground flex flex-col h-fit lg:sticky lg:top-4">
+        <div className="dash-page-panel dash-page-panel--flush flex flex-col h-fit lg:sticky lg:top-4">
           <div className="px-5 py-4 border-b border-rule">
             <h2 className="font-display text-lg font-black text-ink">
               Cart ({cart.reduce((s, c) => s + c.quantity, 0)})
@@ -309,11 +308,8 @@ export default function POSPage() {
                     <button
                       key={m}
                       onClick={() => setPaymentMethod(m)}
-                      className={`flex-1 py-2 text-xs font-display font-black border border-rule ${
-                        paymentMethod === m
-                          ? "bg-accent text-ground"
-                          : "text-secondary hover:text-ink"
-                      }`}
+                      aria-pressed={paymentMethod === m}
+                      className="dash-pos-pay"
                     >
                       {m === "MOBILE_MONEY" ? "M-Pesa" : m}
                     </button>
@@ -326,7 +322,7 @@ export default function POSPage() {
                     setShowCheckout(true);
                   }}
                   disabled={cart.length === 0}
-                  className="w-full border border-ink bg-ink text-ground font-display font-black py-3 hover:bg-ground hover:text-ink disabled:opacity-40"
+                  className="np-btn np-btn--accent w-full"
                 >
                   Checkout {formatMoney(total)}
                 </button>
@@ -371,14 +367,14 @@ export default function POSPage() {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowCheckout(false)}
-                className="flex-1 px-4 py-3 border border-rule text-secondary font-display text-sm font-black hover:text-ink"
+                className="np-btn flex-1"
               >
                 Cancel
               </button>
               <button
                 onClick={checkout}
                 disabled={!enoughPaid || processing}
-                className="flex-1 px-4 py-3 border border-accent bg-accent text-ground font-display text-sm font-black hover:bg-ground hover:text-accent disabled:opacity-40"
+                className="np-btn np-btn--accent flex-1"
               >
                 {processing ? "Processing…" : "Complete Sale"}
               </button>

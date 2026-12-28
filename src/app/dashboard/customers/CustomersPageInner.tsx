@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { formatMoney } from "@/lib/format";
 import { useBusinessSettings } from "@/hooks/useBusinessSettings";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 interface Customer {
   id: string;
@@ -154,11 +155,11 @@ export default function CustomersPageInner() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div className="dash-page space-y-6">
         <div className="h-8 w-64 border-b border-rule" />
-        <div className="space-y-2">
+        <div className="space-y-3">
           {[...Array(3)].map((_, i) => (
-            <div key={i} className="h-20 border border-rule" />
+            <div key={i} className="dash-page-panel h-20 animate-pulse opacity-60" />
           ))}
         </div>
       </div>
@@ -166,28 +167,20 @@ export default function CustomersPageInner() {
   }
 
   return (
-    <div className="space-y-8">
-      {/* Header — ruled */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-rule pb-6">
-        <div>
-          <p className="np-kicker mb-1">Accounts Receivable</p>
-          <h1 className="font-display text-2xl md:text-3xl font-black text-ink mb-1">
-            Customers
-          </h1>
-          <p className="font-display text-sm text-secondary">
-            {customers.length} customer{customers.length !== 1 ? "s" : ""} · {formatMoney(totalBalance, business?.currency)} outstanding
-          </p>
-        </div>
-        <button
-          onClick={() => { resetForm(); setShowModal(true); }}
-          className="np-btn"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-          Add Customer
-        </button>
-      </div>
+    <div className="dash-page space-y-8">
+      <PageHeader
+        kicker="Accounts Receivable"
+        title="Customers"
+        description={`${customers.length} customer${customers.length !== 1 ? "s" : ""} · ${formatMoney(totalBalance, business?.currency)} outstanding`}
+        actions={
+          <button onClick={() => { resetForm(); setShowModal(true); }} className="np-btn np-btn--accent">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Add Customer
+          </button>
+        }
+      />
 
       {/* Search */}
       <div className="relative">
@@ -199,19 +192,19 @@ export default function CustomersPageInner() {
           placeholder="Search by name, code, or phone..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full pl-10 pr-4 py-2.5 border border-rule bg-ground text-ink font-display text-control focus:outline-none"
+          className="w-full pl-10 pr-4 py-2.5 font-display text-control"
         />
       </div>
 
-      {/* Customer List — ruled rows */}
+      {/* Customer List */}
       {filtered.length === 0 && (
-        <div className="border border-rule p-8 text-center">
+        <div className="dash-empty border p-8 text-center">
           <p className="font-display text-sm text-secondary">
             No customers found. Add your first customer to get started.
           </p>
         </div>
       )}
-      <div className="space-y-0">
+      <div className="dash-list">
         {filtered.map((customer) => {
           const balance = Number(customer.balance);
           const creditLimit = Number(customer.creditLimit);
@@ -220,7 +213,7 @@ export default function CustomersPageInner() {
           return (
             <div
               key={customer.id}
-              className="flex items-start justify-between border-b border-rule px-4 py-4"
+              className="flex items-start justify-between"
             >
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">

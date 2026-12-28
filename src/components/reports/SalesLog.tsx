@@ -123,7 +123,7 @@ export default function SalesLog({ sales, loading, onPrint }: SalesLogProps) {
     return (
       <div className="space-y-3">
         {[...Array(5)].map((_, i) => (
-          <div key={i} className="h-16 border border-rule bg-ground" />
+          <div key={i} className="dash-page-panel h-16 animate-pulse opacity-60" />
         ))}
       </div>
     );
@@ -131,7 +131,7 @@ export default function SalesLog({ sales, loading, onPrint }: SalesLogProps) {
 
   if (sales.length === 0) {
     return (
-      <div className="border border-rule bg-ground p-12 text-center">
+      <div className="dash-empty border p-12 text-center">
         <svg className="w-12 h-12 text-secondary/30 mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
         </svg>
@@ -144,16 +144,13 @@ export default function SalesLog({ sales, loading, onPrint }: SalesLogProps) {
     <div className="space-y-4 font-reading">
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
-        <div className="flex gap-1 border border-rule bg-ground p-1 font-display">
+        <div className="dash-chips">
           {(["today", "7days", "30days", "all"] as DateFilter[]).map((f) => (
             <button
               key={f}
               onClick={() => setDateFilter(f)}
-              className={`px-3 py-1.5 text-xs font-black border border-rule ${
-                dateFilter === f
-                  ? "bg-ink text-ground"
-                  : "text-secondary hover:text-ink"
-              }`}
+              aria-pressed={dateFilter === f}
+              className="dash-chip"
             >
               {f === "today" ? "Today" : f === "7days" ? "7 Days" : f === "30days" ? "30 Days" : "All"}
             </button>
@@ -162,7 +159,7 @@ export default function SalesLog({ sales, loading, onPrint }: SalesLogProps) {
         <select
           value={paymentFilter}
           onChange={(e) => setPaymentFilter(e.target.value)}
-          className="border border-rule bg-ground text-ink font-display text-xs px-3 py-1.5 focus:outline-none focus:border-accent"
+          className="border border-rule bg-ground text-ink font-display text-xs px-3 py-2 focus:outline-none focus:border-accent"
         >
           <option value="all">All Methods</option>
           {paymentMethods.map((m) => (
@@ -178,7 +175,7 @@ export default function SalesLog({ sales, loading, onPrint }: SalesLogProps) {
       </div>
 
       {/* Activity Log */}
-      <div className="space-y-2">
+      <div className="space-y-3">
         {filteredSales.map((sale) => {
           const isExpanded = expandedId === sale.id;
           const items = sale.items || [];
@@ -186,7 +183,7 @@ export default function SalesLog({ sales, loading, onPrint }: SalesLogProps) {
           return (
             <div
               key={sale.id}
-              className="border border-rule bg-ground overflow-hidden"
+              className="dash-page-panel dash-page-panel--flush overflow-hidden"
             >
               {/* Log Entry Header */}
               <button

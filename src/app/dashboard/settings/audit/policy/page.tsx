@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 type RetentionPolicy = {
   id?: string;
@@ -193,23 +194,22 @@ export default function AuditPolicyPage() {
   };
 
   return (
-    <div className="space-y-6 font-reading">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="font-display text-2xl md:text-3xl font-black text-ink">Audit Retention & Legal Holds</h1>
-          <p className="font-display text-sm text-secondary mt-1">
-            Control how long audit evidence is kept, and lock events that must outlive retention.
-          </p>
-        </div>
-        <Link href="/dashboard/settings" className="np-btn text-xs px-4 py-2">Back to settings</Link>
-      </div>
+    <div className="dash-page space-y-6 font-reading">
+      <PageHeader
+        kicker="Settings"
+        title="Audit Retention & Legal Holds"
+        description="Control how long audit evidence is kept, and lock events that must outlive retention."
+        actions={
+          <Link href="/dashboard/settings" className="np-btn">Back to settings</Link>
+        }
+      />
 
       {error && <p className="text-xs font-display text-danger">{error}</p>}
       {loading ? (
         <p className="text-sm text-secondary">Loading…</p>
       ) : (
         <>
-          <div className="border border-rule p-6 bg-ground space-y-4">
+          <div className="dash-page-panel space-y-4">
             <h2 className="font-display text-lg font-black text-ink">Retention Policy</h2>
             <p className="text-sm text-secondary">
               Audits older than the maximum retention are purged — unless under a legal hold.
@@ -249,7 +249,7 @@ export default function AuditPolicyPage() {
             </div>
           </div>
 
-          <div className="border border-rule bg-ground">
+          <div className="dash-page-panel dash-page-panel--flush">
             <div className="border-b border-rule px-4 py-2 flex items-center justify-between">
               <span className="font-display font-black text-xs text-secondary">LEGAL HOLDS</span>
               <button type="button" onClick={() => setShowForm(!showForm)} className="np-btn text-xs px-3 py-1">
@@ -315,7 +315,7 @@ export default function AuditPolicyPage() {
           </div>
 
           {/* AIDE-ENT-06 (phase 2): break-glass elevation */}
-          <div className="border border-rule bg-ground">
+          <div className="dash-page-panel dash-page-panel--flush">
             <div className="border-b border-rule px-4 py-2 flex items-center justify-between">
               <span className="font-display font-black text-xs text-secondary">BREAK-GLASS ELEVATION</span>
               <span className="text-[10px] text-secondary">{grants.filter((g) => g.active).length} active</span>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 type AuditRow = {
   id: string;
@@ -104,20 +105,19 @@ export default function AuditPage() {
   };
 
   return (
-    <div className="space-y-6 font-reading">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="font-display text-2xl md:text-3xl font-black text-ink">Audit History</h1>
-          <p className="font-display text-sm text-secondary mt-1">
-            Tamper-evident record of security and business actions in this business.
-          </p>
-        </div>
-        <Link href="/dashboard/settings" className="np-btn text-xs px-4 py-2">
-          Back to settings
-        </Link>
-      </div>
+    <div className="dash-page space-y-6 font-reading">
+      <PageHeader
+        kicker="Settings"
+        title="Audit History"
+        description="Tamper-evident record of security and business actions in this business."
+        actions={
+          <Link href="/dashboard/settings" className="np-btn">
+            Back to settings
+          </Link>
+        }
+      />
 
-      <div className="border border-rule p-4 bg-ground space-y-3">
+      <div className="dash-page-panel space-y-3">
         <div className="flex flex-wrap gap-2">
           <input
             value={q}
@@ -169,7 +169,7 @@ export default function AuditPage() {
         {error && <p className="text-xs font-display text-danger">{error}</p>}
       </div>
 
-      <div className="border border-rule bg-ground">
+      <div className="dash-page-panel dash-page-panel--flush">
         <div className="border-b border-rule px-4 py-2 flex justify-between text-xs text-secondary">
           <span className="font-display font-black">EVENTS</span>
           <span>{total} total</span>

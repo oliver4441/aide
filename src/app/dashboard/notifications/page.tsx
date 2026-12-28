@@ -10,6 +10,7 @@ import { NOTIFICATION_CATEGORIES } from "@/lib/notifications";
 import NotificationFilters from "@/components/notifications/NotificationFilters";
 import { cn } from "@/lib/utils";
 import UiButton from "@/components/ui/UiButton";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 const dotColor: Record<NotificationType, string> = {
   sales: "bg-success",
@@ -77,33 +78,33 @@ export default function NotificationCenterPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <div>
-        <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm font-medium text-secondary hover:text-ink">
-          <ArrowLeft className="w-4 h-4" /> Back to dashboard
-        </Link>
-        <div className="mt-3 flex items-center justify-between">
-          <h1 className="font-display text-2xl md:text-3xl font-black text-ink">Notifications</h1>
-          <div className="flex gap-2">
-            <button onClick={() => void syncNow()} disabled={syncing} aria-label="Refresh notifications"
-              className="flex items-center gap-1 text-xs font-medium text-secondary hover:text-accent disabled:opacity-50">
-              <RotateCcw className={cn("w-3.5 h-3.5", syncing && "animate-spin")} /> Refresh
+    <div className="dash-page space-y-6 max-w-2xl">
+      <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm font-medium text-secondary hover:text-ink">
+        <ArrowLeft className="w-4 h-4" /> Back to dashboard
+      </Link>
+      <PageHeader
+        kicker="Inbox"
+        title="Notifications"
+        description={unread > 0 ? `${unread} unread` : "You're all caught up"}
+        actions={
+          <>
+            <button onClick={() => void syncNow()} disabled={syncing} aria-label="Refresh notifications" className="np-btn">
+              <RotateCcw className={cn("w-4 h-4", syncing && "animate-spin")} /> Refresh
             </button>
             {filtered.length > 0 && (
-              <button onClick={markAllRead} className="flex items-center gap-1 text-xs font-medium text-accent hover:underline">
-                <CheckCheck className="w-3.5 h-3.5" /> Mark all read
+              <button onClick={markAllRead} className="np-btn np-btn--accent">
+                <CheckCheck className="w-4 h-4" /> Mark all read
               </button>
             )}
-          </div>
-        </div>
-        <p className="text-sm text-secondary">{unread > 0 ? `${unread} unread` : "You're all caught up"}</p>
-        {syncError && <p className="mt-1 text-xs text-warning">Offline — showing saved notifications. Changes will sync when you reconnect.</p>}
-      </div>
+          </>
+        }
+      />
+      {syncError && <p className="-mt-3 text-xs text-warning">Offline — showing saved notifications. Changes will sync when you reconnect.</p>}
 
       <NotificationFilters value={filter} onChange={setFilter} />
 
       {filtered.length === 0 ? (
-        <div className="border border-rule bg-ground p-10 text-center">
+        <div className="dash-empty border p-10 text-center">
           <Bell className="w-10 h-10 mx-auto mb-3 text-secondary/40" />
           <p className="text-sm font-medium text-ink">
             {filter === "unread" ? "Nothing unread" : filter === "all" ? "No notifications yet" : "Nothing in this category"}
@@ -114,8 +115,8 @@ export default function NotificationCenterPage() {
         <div className="space-y-2">
           {filtered.map((n) => (
             <div key={n.id} className={cn(
-              "group relative flex gap-3 border border-rule bg-ground p-4",
-              !n.read && "border-accent/30 bg-accent/[0.04]"
+              "dash-page-panel group relative flex gap-3",
+              !n.read && "is-accent"
             )}>
               <button type="button" onClick={() => open(n)} className="flex min-w-0 flex-1 gap-3 text-left">
                 <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-none", dotColor[n.type])} />
@@ -145,13 +146,13 @@ export default function NotificationCenterPage() {
               </div>
             </div>
           ))}
-          <button onClick={clear} className="w-full border border-rule py-2 text-xs font-medium text-secondary hover:text-danger">
+          <button onClick={clear} className="np-btn w-full">
             Clear all notifications
           </button>
         </div>
       )}
 
-      <div className="border border-rule bg-ground">
+      <div className="dash-page-panel dash-page-panel--flush">
         <button type="button" onClick={() => setShowPrefs((v) => !v)} aria-expanded={showPrefs}
           className="w-full px-4 py-3 text-left text-sm font-semibold text-ink">
           {showPrefs ? "Hide delivery preferences" : "Delivery preferences"}

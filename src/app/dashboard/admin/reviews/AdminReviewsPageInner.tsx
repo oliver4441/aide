@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import UiSpinner from "@/components/ui/UiSpinner";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 interface Review {
   id: string;
@@ -65,34 +66,32 @@ export default function AdminReviewsPage() {
   }
 
   return (
-    <div className="space-y-8 font-reading">
-      <div className="border-b border-rule pb-6">
-        <h1 className="font-display text-2xl md:text-3xl font-black text-ink">Reviews</h1>
-        <p className="font-display text-sm text-secondary mt-1">Customer feedback and ratings</p>
-      </div>
+    <div className="dash-page space-y-8 font-reading">
+      <PageHeader
+        kicker="Platform"
+        title="Reviews"
+        description="Customer feedback and ratings across Aide businesses."
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="border border-rule p-5 bg-ground">
-          <p className="font-display text-xs font-black uppercase tracking-wider text-secondary">Average Rating</p>
+        <div className="dash-page-panel">
+          <p className="np-kicker">Average Rating</p>
           <div className="flex items-center gap-2 mt-2">
             <span className="font-display text-3xl font-black text-ink">{averageRating.toFixed(1)}</span>
             <div className="flex">{renderStars(Math.round(averageRating))}</div>
           </div>
         </div>
-        <div className="border border-rule p-5 bg-ground">
-          <p className="font-display text-xs font-black uppercase tracking-wider text-secondary">Total Reviews</p>
+        <div className="dash-page-panel">
+          <p className="np-kicker">Total Reviews</p>
           <p className="font-display text-3xl font-black text-ink mt-2">{total}</p>
         </div>
-        <div className="border border-rule p-5 bg-ground">
-          <p className="font-display text-xs font-black uppercase tracking-wider text-secondary">Filter</p>
+        <div className="dash-page-panel">
+          <p className="np-kicker">Filter</p>
           <div className="flex gap-2 mt-2 flex-wrap">
             <button
               onClick={() => setFilterRating(null)}
-              className={`px-3 py-1 text-xs font-black border border-rule ${
-                filterRating === null
-                  ? "bg-ink text-ground"
-                  : "text-secondary hover:text-ink"
-              }`}
+              aria-pressed={filterRating === null}
+              className="dash-chip !min-h-[32px]"
             >
               All
             </button>
@@ -100,11 +99,8 @@ export default function AdminReviewsPage() {
               <button
                 key={r}
                 onClick={() => setFilterRating(r)}
-                className={`px-3 py-1 text-xs font-black border border-rule ${
-                  filterRating === r
-                    ? "bg-ink text-ground"
-                    : "text-secondary hover:text-ink"
-                }`}
+                aria-pressed={filterRating === r}
+                className="dash-chip !min-h-[32px]"
               >
                 {r}★
               </button>
@@ -113,7 +109,7 @@ export default function AdminReviewsPage() {
         </div>
       </div>
 
-      <div className="border border-rule bg-ground overflow-hidden">
+      <div className="dash-page-panel dash-page-panel--flush">
         <div className="overflow-x-auto">
           <table className="w-full font-display">
             <thead>

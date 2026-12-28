@@ -8,6 +8,7 @@ import NotificationBell from "@/components/notifications/NotificationBell";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import { useSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
 import { cn } from "@/lib/utils";
+import "@/app/dashboard/dashboard.css";
 
 const CRUMBS: Array<[string, string]> = [
   ["/dashboard/pos", "Point of Sale"],

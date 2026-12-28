@@ -2,7 +2,11 @@
 
 import { useState, useEffect } from "react";
 
-export default function OnlineStatus() {
+/**
+ * Connection state for the sidebar footer. In the collapsed rail only the
+ * status dot renders so the 72px column stays clean.
+ */
+export default function OnlineStatus({ collapsed = false }: { collapsed?: boolean }) {
   const [online, setOnline] = useState(true);
 
   useEffect(() => {
@@ -18,11 +22,13 @@ export default function OnlineStatus() {
   }, []);
 
   return (
-    <div className="flex items-center gap-2 px-4 py-2 text-xs font-display text-secondary">
+    <div className="dash-sidebar-status" title={online ? "Online" : "Offline"}>
       <span
-        className={`w-2 h-2 border border-current ${online ? "border-accent text-accent" : "border-danger text-danger"}`}
+        className={`dash-sidebar-status-dot ${online ? "is-online" : "is-offline"}`}
+        aria-hidden="true"
       />
-      {online ? "Online" : "Offline"}
+      {!collapsed && <span>{online ? "Online" : "Offline"}</span>}
+      <span className="sr-only">{online ? "Online" : "Offline"}</span>
     </div>
   );
 }

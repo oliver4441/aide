@@ -6,6 +6,7 @@ import { useBusinessSettings } from "@/hooks/useBusinessSettings";
 import { AIDE_ACCOUNTING_BRANDING } from "@/lib/accountingBranding.mjs";
 import { KENYA_DEFAULTS, buildFinancialCsv } from "@/lib/kenyaLocalization.mjs";
 import { summarizeSyncQueue } from "@/lib/accountingOfflineSync.mjs";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 type Tab = "pl" | "balance" | "cashflow" | "trial";
 
@@ -136,47 +137,42 @@ export default function FinancialsPageInner() {
   ];
 
   return (
-    <div className="space-y-8">
-      {/* Header — ruled */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-rule pb-6">
-        <div>
-          <p className="np-kicker mb-1">{AIDE_ACCOUNTING_BRANDING.productName}</p>
-          <h1 className="font-display text-2xl md:text-3xl font-black text-ink mb-1">
-            Financial Statements
-          </h1>
-          <p className="font-display text-sm text-secondary">
-            Profit & Loss, Balance Sheet, Cash Flow, and Trial Balance · {KENYA_DEFAULTS.timezone} ({business?.currency || KENYA_DEFAULTS.currency})
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="px-2.5 py-1 border border-rule text-xs font-mono text-secondary">
-            Sync: {summarizeSyncQueue([]).queued === 0 ? "Ready" : "Queued"}
-          </span>
-          <button
-            type="button"
-          onClick={() => {
-            const csv = buildFinancialCsv(rows, [
-              { key: "label", label: "Account / Line" },
-              { key: "amount", label: `Amount (${business?.currency || KENYA_DEFAULTS.currency})` },
-            ]);
-            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `aide-financial-${tab}-${toDate}.csv`;
-            a.click();
-            URL.revokeObjectURL(url);
-          }}
-          disabled={rows.length === 0}
-          className="px-3 py-1.5 border border-ink text-xs font-display font-bold uppercase tracking-wider hover:bg-ink hover:text-ground disabled:opacity-40"
-          >
-            Export CSV
-          </button>
-        </div>
-      </div>
+    <div className="dash-page space-y-8">
+      <PageHeader
+        kicker={AIDE_ACCOUNTING_BRANDING.productName}
+        title="Financial Statements"
+        description={`Profit & Loss, Balance Sheet, Cash Flow, and Trial Balance · ${KENYA_DEFAULTS.timezone} (${business?.currency || KENYA_DEFAULTS.currency})`}
+        actions={
+          <>
+            <span className="dash-status-pill">
+              Sync: {summarizeSyncQueue([]).queued === 0 ? "Ready" : "Queued"}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const csv = buildFinancialCsv(rows, [
+                  { key: "label", label: "Account / Line" },
+                  { key: "amount", label: `Amount (${business?.currency || KENYA_DEFAULTS.currency})` },
+                ]);
+                const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `aide-financial-${tab}-${toDate}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              disabled={rows.length === 0}
+              className="np-btn"
+            >
+              Export CSV
+            </button>
+          </>
+        }
+      />
 
       {/* Date Range — inline */}
-      <div className="flex items-end gap-6 flex-wrap border-b border-rule pb-4">
+      <div className="dash-page-panel flex items-end gap-6 flex-wrap">
         {(tab === "pl" || tab === "cashflow") && (
           <div>
             <label className="np-kicker">From</label>
@@ -206,25 +202,22 @@ export default function FinancialsPageInner() {
         </button>
       </div>
 
-      {/* Tabs — ruled */}
-      <div className="flex gap-0 border-b border-rule overflow-x-auto">
+      {/* Tabs */}
+      <div className="dash-chips">
         {tabs.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`px-4 py-2 font-display text-sm font-black whitespace-nowrap ${
-              tab === t.key
-                ? "text-ink border-b-2 border-ink -mb-px"
-                : "text-secondary hover:text-ink"
-            }`}
+            aria-pressed={tab === t.key}
+            className="dash-chip"
           >
             {t.label}
           </button>
         ))}
       </div>
 
-      {/* Statement Table — ruled */}
-      <div className="border border-rule overflow-hidden">
+      {/* Statement Table */}
+      <div className="dash-page-panel dash-page-panel--flush overflow-x-auto">
         <table className="w-full font-display text-sm">
           <thead>
             <tr className="border-b border-rule">
@@ -272,7 +265,7 @@ export default function FinancialsPageInner() {
       </div>
 
       {/* Legal & AGPL-3.0 Attribution Notice */}
-      <footer className="border-t border-rule pt-4 text-xs text-secondary flex flex-wrap items-center justify-between gap-2">
+      <footer className="dash-page-footer flex flex-wrap items-center justify-between gap-2">
         <span>{AIDE_ACCOUNTING_BRANDING.legalNotices.attributionText}</span>
         <a
           href={AIDE_ACCOUNTING_BRANDING.legalNotices.sourceUrl}

@@ -6,6 +6,7 @@ import { useCategories } from "@/hooks/useCategories";
 import { useBusinessSettings } from "@/hooks/useBusinessSettings";
 import { formatMoney } from "@/lib/format";
 import { ProductRecord } from "@/lib/db";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 const CATEGORY_ABBR: Record<string, string> = {
   salon: "SA",
@@ -198,30 +199,25 @@ export default function InventoryPage() {
   };
 
   return (
-    <div className="space-y-8 font-reading">
-      {/* Header — ruled, 3:1 split */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-rule pb-6">
-        <div>
-          <h1 className="font-display text-2xl md:text-3xl font-black text-ink">Inventory</h1>
-          <p className="font-display text-sm text-secondary mt-1">
-            {allProducts.length} products across {allCategories.length} categories
-          </p>
-        </div>
-        <button
-          onClick={openAdd}
-          className="np-btn np-btn--accent font-display font-black px-5 py-2.5 flex items-center gap-2 text-sm"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          Add Product
-        </button>
-      </div>
+    <div className="dash-page space-y-8 font-reading">
+      <PageHeader
+        kicker="Stock"
+        title="Inventory"
+        description={`${allProducts.length} product${allProducts.length !== 1 ? "s" : ""} across ${allCategories.length} categor${allCategories.length !== 1 ? "ies" : "y"}`}
+        actions={
+          <button onClick={openAdd} className="np-btn np-btn--accent">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Add Product
+          </button>
+        }
+      />
 
       {/* Filters */}
       <div className="flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <input
@@ -229,15 +225,14 @@ export default function InventoryPage() {
             placeholder="Search products..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 border border-rule bg-ground text-ink text-sm font-display focus:outline-none focus:border-accent focus:ring-0"
+            className="w-full pl-10 pr-4 py-2.5 text-sm font-display"
           />
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="dash-chips">
           <button
             onClick={() => setSelectedCategory(null)}
-            className={`px-4 py-2 text-xs font-display font-black whitespace-nowrap border border-rule ${
-              !selectedCategory ? "bg-accent text-ground" : "text-secondary hover:text-ink"
-            }`}
+            aria-pressed={!selectedCategory}
+            className="dash-chip"
           >
             All
           </button>
@@ -245,9 +240,8 @@ export default function InventoryPage() {
             <button
               key={cat.id}
               onClick={() => setSelectedCategory(cat.id)}
-              className={`px-4 py-2 text-xs font-display font-black whitespace-nowrap border border-rule ${
-                selectedCategory === cat.id ? "bg-accent text-ground" : "text-secondary hover:text-ink"
-              }`}
+              aria-pressed={selectedCategory === cat.id}
+              className="dash-chip"
             >
               {cat.name}
             </button>
@@ -256,7 +250,7 @@ export default function InventoryPage() {
       </div>
 
       {/* Product List */}
-      <div className="border border-rule overflow-hidden bg-ground">
+      <div className="dash-page-panel dash-page-panel--flush">
         {loading ? (
           <div className="p-12 text-center text-secondary">Loading…</div>
         ) : filtered.length === 0 ? (

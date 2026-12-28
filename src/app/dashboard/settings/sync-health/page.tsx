@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSyncHealth, describeConflict } from "@/hooks/useSyncHealth";
 import { ERROR_CATEGORY, SYNC_STATE, classifyError } from "@/lib/syncHealth.mjs";
 import type { SyncQueueItem } from "@/lib/db";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 const CATEGORY_LABELS: Record<string, string> = {
   [ERROR_CATEGORY.AUTH]: "Authorization",
@@ -25,8 +26,8 @@ function timeLabel(value: string | null): string {
 
 function Metric({ label, value, tone }: { label: string; value: string | number; tone?: "bad" | "good" }) {
   return (
-    <div className="border border-rule bg-ground p-4">
-      <p className="font-display text-xs uppercase tracking-wider text-secondary">{label}</p>
+    <div className="dash-page-panel">
+      <p className="np-kicker">{label}</p>
       <p className={`font-display text-2xl font-black mt-1 ${tone === "bad" ? "text-accent" : tone === "good" ? "text-ink" : "text-ink"}`}>
         {value}
       </p>
@@ -77,7 +78,7 @@ export default function SyncHealthPage() {
 
   if (loading || !snapshot) {
     return (
-      <div className="p-8 font-display text-secondary">
+      <div className="dash-page p-8 font-display text-secondary">
         {loadError ? `Sync health unavailable: ${loadError}` : "Loading sync health…"}
       </div>
     );
@@ -86,18 +87,17 @@ export default function SyncHealthPage() {
   const { queue, lastError } = snapshot;
 
   return (
-    <div className="max-w-5xl mx-auto p-6 space-y-6">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-black text-ink">Sync Health</h1>
-          <p className="font-display text-sm text-secondary mt-1">
-            Device-local outbox status for this workspace. Server and integration health are reported separately.
-          </p>
-        </div>
-        <button className="np-btn" onClick={() => void refresh()} disabled={busy}>
-          Refresh status
-        </button>
-      </header>
+    <div className="dash-page max-w-5xl mx-auto space-y-6">
+      <PageHeader
+        kicker="Settings"
+        title="Sync Health"
+        description="Device-local outbox status for this workspace. Server and integration health are reported separately."
+        actions={
+          <button className="np-btn" onClick={() => void refresh()} disabled={busy}>
+            Refresh status
+          </button>
+        }
+      />
 
       {loadError && (
         <div className="border border-rule bg-ground p-3 font-display text-sm text-accent" role="alert">
@@ -117,7 +117,7 @@ export default function SyncHealthPage() {
         <Metric label="Conflicts" value={snapshot.conflicts} tone={snapshot.conflicts > 0 ? "bad" : "good"} />
       </section>
 
-      <section className="border border-rule bg-ground p-5 space-y-2">
+      <section className="dash-page-panel space-y-2">
         <h2 className="font-display text-lg font-black text-ink">Last successful sync</h2>
         <p className="font-display text-sm text-secondary">
           {timeLabel(snapshot.lastSuccessAt)} · device <span className="font-mono">{snapshot.deviceId}</span>
@@ -132,7 +132,7 @@ export default function SyncHealthPage() {
         )}
       </section>
 
-      <section className="border border-rule bg-ground p-5">
+      <section className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-3">Failures by category</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
           {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
@@ -144,7 +144,7 @@ export default function SyncHealthPage() {
         </div>
       </section>
 
-      <section className="border border-rule bg-ground p-5">
+      <section className="dash-page-panel">
         <div className="flex items-center justify-between gap-3 mb-3">
           <div>
             <h2 className="font-display text-lg font-black text-ink">Affected operations</h2>
@@ -213,7 +213,7 @@ export default function SyncHealthPage() {
       </section>
 
       {snapshot.conflicts > 0 && (
-        <section className="border border-rule bg-ground p-5">
+        <section className="dash-page-panel">
           <h2 className="font-display text-lg font-black text-ink mb-2">Open conflicts ({snapshot.conflicts})</h2>
           <p className="font-display text-sm text-secondary">
             Conflicts are never silently overwritten. Resolve them from Settings → Sync conflicts, then refresh this page.

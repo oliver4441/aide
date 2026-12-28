@@ -7,6 +7,7 @@ import { formatMoney, formatDate } from "@/lib/format";
 import { useMemo, useState } from "react";
 import { printReport } from "@/components/reports/ReportPrint";
 import QRCode from "@/components/reports/QRCode";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 function exportCSV(sales: any[]) {
   const headers = ["Date", "Time", "Total", "Cost", "Profit", "Payment Method", "Items", "Cashier"];
@@ -226,11 +227,11 @@ export default function ReportsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-8 font-reading">
+      <div className="dash-page space-y-8 font-reading">
         <div className="h-8 w-48 border-b border-rule" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-28 border border-rule" />
+            <div key={i} className="dash-page-panel h-28 animate-pulse opacity-60" />
           ))}
         </div>
       </div>
@@ -238,62 +239,53 @@ export default function ReportsPage() {
   }
 
   return (
-    <div className="space-y-8 font-reading">
-      {/* Header — ruled, 3:1 split */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-rule pb-6">
-        <div>
-          <h1 className="font-display text-2xl md:text-3xl font-black text-ink">Reports</h1>
-          <p className="font-display text-sm text-secondary mt-1">Real-time sales analytics</p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={handlePrint}
-            className="np-btn text-xs px-3 py-2"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-            </svg>
-            Print Report
-          </button>
-          <button
-            onClick={handleCSV}
-            className="np-btn text-xs px-3 py-2"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            Export CSV
-          </button>
-          <button
-            onClick={handleQR}
-            className="np-btn np-btn--accent text-xs px-3 py-2"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-            </svg>
-            QR Code
-          </button>
-        </div>
-      </div>
+    <div className="dash-page space-y-8 font-reading">
+      <PageHeader
+        kicker="Analytics"
+        title="Reports"
+        description="Real-time sales analytics, top products and payment mix."
+        actions={
+          <>
+            <button onClick={handlePrint} className="np-btn">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+              </svg>
+              Print
+            </button>
+            <button onClick={handleCSV} className="np-btn">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              Export CSV
+            </button>
+            <button onClick={handleQR} className="np-btn np-btn--accent">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+              </svg>
+              QR Code
+            </button>
+          </>
+        }
+      />
 
       {/* Revenue Summary — Today */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="border border-rule p-5 bg-ground">
+        <div className="dash-page-panel">
           <div className="font-display text-xs font-black uppercase tracking-wider text-secondary">Today Revenue</div>
           <div className="font-display text-xl font-black text-ink mt-1">{formatMoney(todayRevenue)}</div>
           <div className="font-display text-xs text-secondary mt-1">{todaySalesCount} sales</div>
         </div>
-        <div className="border border-rule p-5 bg-ground">
+        <div className="dash-page-panel">
           <div className="font-display text-xs font-black uppercase tracking-wider text-secondary">Today Profit</div>
           <div className="font-display text-xl font-black text-success mt-1">{formatMoney(todayProfit)}</div>
           <div className="font-display text-xs text-secondary mt-1">Cost: {formatMoney(todayCost)}</div>
         </div>
-        <div className="border border-rule p-5 bg-ground">
+        <div className="dash-page-panel">
           <div className="font-display text-xs font-black uppercase tracking-wider text-secondary">This Week</div>
           <div className="font-display text-xl font-black text-ink mt-1">{formatMoney(reportData.weekRevenue)}</div>
           <div className="font-display text-xs text-success mt-1">Profit: {formatMoney(reportData.weekProfit)}</div>
         </div>
-        <div className="border border-rule p-5 bg-ground">
+        <div className="dash-page-panel">
           <div className="font-display text-xs font-black uppercase tracking-wider text-secondary">This Month</div>
           <div className="font-display text-xl font-black text-ink mt-1">{formatMoney(reportData.monthRevenue)}</div>
           <div className="font-display text-xs text-success mt-1">Profit: {formatMoney(reportData.monthProfit)}</div>
@@ -302,19 +294,19 @@ export default function ReportsPage() {
 
       {/* All Time Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="border border-rule p-5 bg-ground">
+        <div className="dash-page-panel">
           <div className="font-display text-xs font-black uppercase tracking-wider text-secondary">All Time Revenue</div>
           <div className="font-display text-lg font-black text-ink mt-1">{formatMoney(reportData.totalRevenue)}</div>
         </div>
-        <div className="border border-rule p-5 bg-ground">
+        <div className="dash-page-panel">
           <div className="font-display text-xs font-black uppercase tracking-wider text-secondary">All Time Cost</div>
           <div className="font-display text-lg font-black text-ink mt-1">{formatMoney(reportData.totalCost)}</div>
         </div>
-        <div className="border border-rule p-5 bg-ground">
+        <div className="dash-page-panel">
           <div className="font-display text-xs font-black uppercase tracking-wider text-secondary">All Time Profit</div>
           <div className="font-display text-lg font-black text-success mt-1">{formatMoney(reportData.totalProfit)}</div>
         </div>
-        <div className="border border-rule p-5 bg-ground">
+        <div className="dash-page-panel">
           <div className="font-display text-xs font-black uppercase tracking-wider text-secondary">Avg Sale Value</div>
           <div className="font-display text-lg font-black text-ink mt-1">{formatMoney(reportData.avgSale)}</div>
           <div className="font-display text-xs text-secondary mt-1">{reportData.totalTransactions} transactions</div>
@@ -322,7 +314,7 @@ export default function ReportsPage() {
       </div>
 
       {/* Sales Chart — Last 7 Days */}
-      <div className="border border-rule p-5 bg-ground">
+      <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">Revenue — Last 7 Days</h2>
         {reportData.last7Days.every((d) => d.total === 0) ? (
           <p className="font-display text-sm text-secondary text-center py-8">No sales in the last 7 days</p>
@@ -345,7 +337,7 @@ export default function ReportsPage() {
       {/* Top Products + Payment Methods Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Top Products */}
-        <div className="border border-rule overflow-hidden bg-ground">
+        <div className="dash-page-panel dash-page-panel--flush">
           <div className="px-5 py-4 border-b border-rule">
             <h2 className="font-display text-lg font-black text-ink">Top Products</h2>
           </div>
@@ -378,7 +370,7 @@ export default function ReportsPage() {
         </div>
 
         {/* Payment Methods */}
-        <div className="border border-rule p-5 bg-ground">
+        <div className="dash-page-panel">
           <h2 className="font-display text-lg font-black text-ink mb-4">Payment Methods</h2>
           {reportData.paymentBreakdown.length === 0 ? (
             <p className="font-display text-sm text-secondary text-center py-8">No data yet</p>

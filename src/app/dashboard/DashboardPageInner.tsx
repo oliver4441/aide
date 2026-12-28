@@ -22,7 +22,6 @@ import { useDashboard } from "@/hooks/useDashboard";
 import { useBusinessSettings } from "@/hooks/useBusinessSettings";
 import { useProducts } from "@/hooks/useProducts";
 import { formatMoney } from "@/lib/format";
-import "./dashboard.css";
 
 type Period = "today" | "week";
 type Density = "comfortable" | "compact";

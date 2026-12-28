@@ -17,6 +17,7 @@ import {
   NOTIFICATION_CATEGORIES,
   type NotificationType,
 } from "@/lib/notifications";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 function ToggleRow({
   label,
@@ -379,14 +380,15 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="space-y-8 font-reading">
-      <div>
-        <h1 className="font-display text-2xl md:text-3xl font-black text-ink">Settings</h1>
-        <p className="font-display text-sm text-secondary mt-1">Manage your business profile and preferences</p>
-      </div>
+    <div className="dash-page space-y-8 font-reading">
+      <PageHeader
+        kicker="Account"
+        title="Settings"
+        description="Manage your business profile, security and preferences."
+      />
 
       {/* Account */}
-      <div className="border border-rule p-6 bg-ground">
+      <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">Account</h2>
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -715,13 +717,13 @@ export default function SettingsPage() {
       </div>
 
       {/* Appearance */}
-      <div className="border border-rule p-6 bg-ground">
+      <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">Appearance</h2>
         <p className="font-display text-sm text-secondary">Newsprint uses a fixed newspaper style. Custom colour themes and wallpapers are no longer available.</p>
       </div>
 
       {/* Business Profile */}
-      <div className="border border-rule p-6 bg-ground">
+      <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">Business Profile</h2>
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -812,7 +814,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Sync & Conflicts */}
-      <div className="border border-rule p-6 bg-ground">
+      <div className="dash-page-panel">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-display text-lg font-black text-ink">Sync & Conflicts</h2>
           <span className="font-mono text-xs text-secondary">
@@ -837,7 +839,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Product Categories */}
-      <div className="border border-rule p-6 bg-ground">
+      <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">Product Categories</h2>
         <div className="space-y-3">
           <div className="flex gap-2">
@@ -881,7 +883,7 @@ export default function SettingsPage() {
       </div>
 
       {/* In-app Notifications */}
-      <div className="border border-rule p-6 bg-ground">
+      <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">In-app Notifications</h2>
         <p className="font-display text-xs text-secondary mb-4">
           Alerts appear inside Aide&apos;s notification centre — no browser push permission needed, and they work offline.
@@ -907,7 +909,7 @@ export default function SettingsPage() {
       </div>
 
       {/* AIDE-03: Team & Access */}
-      <div className="border border-rule p-6 bg-ground">
+      <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">Team &amp; Access</h2>
         <p className="font-display text-sm text-secondary mb-4">
           Invite teammates, assign job-function roles, limit their data scope and revoke access.
@@ -918,7 +920,7 @@ export default function SettingsPage() {
       </div>
 
       {/* AIDE-ENT-06: Audit trail */}
-      <div className="border border-rule p-6 bg-ground">
+      <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">Audit Trail</h2>
         <p className="font-display text-sm text-secondary mb-4">
           Search security and business events, export evidence and verify the tamper-evident hash chain.
@@ -934,7 +936,7 @@ export default function SettingsPage() {
       </div>
 
       {/* AIDE-UX-08: Sync health & recovery */}
-      <div className="border border-rule p-6 bg-ground">
+      <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">Sync Health</h2>
         <p className="font-display text-sm text-secondary mb-4">
           Inspect pending and failed operations, classify sync errors and export a redacted diagnostic bundle.
@@ -945,7 +947,7 @@ export default function SettingsPage() {
       </div>
 
       {/* AIDE-UX-06: Platform status */}
-      <div className="border border-rule p-6 bg-ground">
+      <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">Service Status</h2>
         <p className="font-display text-sm text-secondary mb-4">
           Platform health and incidents. Distinguish a platform issue from a local device or network problem.
@@ -956,7 +958,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Organization Hierarchy */}
-      <div className="border border-rule p-6 bg-ground">
+      <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">Organization Hierarchy</h2>
         <p className="font-display text-sm text-secondary mb-4">
           Manage organization, branches, departments, warehouses, terminals and cash drawers
@@ -970,7 +972,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Danger Zone */}
-      <div className="border border-danger/30 p-6 bg-ground">
+      <div className="dash-page-panel is-danger">
         <h2 className="font-display text-lg font-black text-danger mb-2">Data & Local Cache</h2>
         <p className="font-display text-xs text-secondary mb-4">Export your local data or reset the offline cache to re-sync from the server.</p>
         <div className="flex gap-3">

@@ -128,7 +128,7 @@ function NavIcon({ name, className = "w-[18px] h-[18px]" }: { name: string; clas
 
 function OfflineBadge() {
   return (
-    <span className="ml-auto flex items-center gap-1 text-[9px] font-medium text-secondary border border-rule px-1.5 py-0.5">
+    <span className="dash-sidebar-badge" title="Works offline">
       <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 5.636a9 9 0 010 12.728m0 0l-2.829-2.829m2.829 2.829L21 21M15.536 8.464a5 5 0 010 7.072m0 0l-2.829-2.829m-4.242 2.829a5 5 0 01-1.414-2.83m-1.414 5.658a9 9 0 01-2.167-9.238m7.824 2.167a1 1 0 111.414 1.414m-1.414-1.414L3 3" />
       </svg>
@@ -171,18 +171,20 @@ export default function Sidebar() {
       {/* Desktop Sidebar */}
       <nav
         className={cn(
-          "hidden md:flex bg-ground fixed left-0 top-0 h-screen border-r border-rule flex-col z-40 transition-[width] duration-300 ease-out",
-          collapsed ? "w-[72px]" : "w-[260px]"
+          "dash-sidebar hidden md:flex fixed left-0 top-0 h-screen flex-col z-40 transition-[width] duration-[320ms] ease-out",
+          collapsed ? "is-collapsed w-[72px]" : "w-[260px]"
         )}
+        aria-label="Dashboard navigation"
       >
         {/* Brand */}
-        <div className={cn("pt-5 pb-4 border-b border-rule", collapsed ? "px-2" : "px-5")}>
-          <div className={cn("flex items-center", collapsed ? "flex-col gap-2" : "justify-between")}>
-            <div className={cn("flex items-center", collapsed ? "justify-center" : "gap-2.5")}>
-              <img src="/logo.jpg" alt="Aide logo" className="w-8 h-8 object-cover" />
+        <div className={cn("dash-sidebar-brand py-4", collapsed ? "px-2" : "px-4")}>
+          <div className={cn("flex items-center", collapsed ? "flex-col gap-2" : "justify-between gap-2")}>
+            <div className={cn("flex items-center min-w-0", collapsed ? "justify-center" : "gap-2.5")}>
+              <img src="/logo.jpg" alt="Aide logo" className="dash-sidebar-logo" />
               {!collapsed && (
-                <div className="flex items-center gap-1.5">
-                  <span className="font-display text-base font-black tracking-tight text-ink">Aide</span>
+                <div className="min-w-0">
+                  <span className="dash-sidebar-name block leading-tight">Aide</span>
+                  <span className="dash-sidebar-business block truncate">{businessName}</span>
                 </div>
               )}
             </div>
@@ -190,62 +192,55 @@ export default function Sidebar() {
               onClick={toggleCollapsed}
               title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className={cn(
-                "w-8 h-8 flex items-center justify-center text-secondary hover:text-ink hover:bg-ground transition-none",
-                collapsed && "mx-auto"
-              )}
+              className={cn("dash-sidebar-iconbtn", collapsed && "mx-auto")}
             >
               {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
             </button>
           </div>
-          {!collapsed && (
-            <p className="text-xs text-secondary mt-2 truncate pl-[42px]">{businessName}</p>
-          )}
         </div>
 
         {/* New Sale CTA */}
         {!isAdmin && (
-          <div className={cn("mb-2 border-b border-rule px-3 py-2", collapsed ? "px-2" : "px-4")}>
+          <div className={cn("dash-sidebar-cta-wrap py-3", collapsed ? "px-2" : "px-4")}>
             <Link
               href="/dashboard/pos"
               title={collapsed ? "New Sale" : undefined}
-              className={cn(
-                "np-btn np-btn--accent font-semibold py-2.5 flex items-center justify-center gap-2 text-sm",
-                collapsed ? "rounded-none px-0 w-full" : "rounded-none w-full"
-              )}
+              aria-label="New Sale"
+              className="dash-sidebar-cta"
             >
-              <ShoppingCart className="w-4 h-4" strokeWidth={2.5} />
-              {!collapsed && "New Sale"}
+              <ShoppingCart className="w-4 h-4" strokeWidth={2.2} />
+              {!collapsed && <span>New Sale</span>}
             </Link>
           </div>
         )}
 
         {/* Navigation Sections */}
-        <div className="flex-1 overflow-y-auto px-3 py-2 space-y-4">
+        <div className="dash-sidebar-scroll flex-1 overflow-y-auto px-3 py-4 space-y-4">
           {sections.map((section) => (
             <div key={section.title}>
-              <div className="px-3 mb-1.5">
-                <span className="font-display text-[10px] font-black uppercase tracking-widest text-secondary">{section.title}</span>
-              </div>
-              <div className="space-y-0.5">
+              {collapsed ? (
+                <>
+                  <span className="sr-only">{section.title}</span>
+                  <div className="dash-sidebar-rule" aria-hidden="true" />
+                </>
+              ) : (
+                <span className="dash-sidebar-section-label">{section.title}</span>
+              )}
+              <div className="space-y-1">
                 {section.items.map((item) => {
                   const active = isActive(item.href);
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={cn(
-                        "flex items-center gap-2.5 px-3 py-2 rounded-none text-[13px] font-medium border-l-2",
-                        active
-                          ? "bg-accent/10 text-accent border-accent pl-2"
-                          : "text-secondary hover:bg-rule/20 hover:text-ink border-transparent pl-2"
-                      )}
+                      title={collapsed ? item.label : undefined}
+                      aria-label={item.label}
+                      aria-current={active ? "page" : undefined}
+                      className={cn("dash-sidebar-item", active && "is-active")}
                     >
-                      <span className={cn("flex-shrink-0", active ? "text-accent" : "text-secondary group-hover:text-ink")}>
-                        <NavIcon name={item.icon} />
-                      </span>
-                      {item.label}
-                      {item.offlineReady && <OfflineBadge />}
+                      <NavIcon name={item.icon} />
+                      {!collapsed && <span className="dash-sidebar-label">{item.label}</span>}
+                      {!collapsed && item.offlineReady && <OfflineBadge />}
                     </Link>
                   );
                 })}
@@ -255,24 +250,26 @@ export default function Sidebar() {
         </div>
 
         {/* Bottom: Status + Logout */}
-        <div className="border-t border-rule px-4 py-3 space-y-1">
-          <OnlineStatus />
+        <div className="dash-sidebar-footer px-3 py-3 space-y-1">
+          <OnlineStatus collapsed={collapsed} />
           <button
             onClick={() => signOut({ callbackUrl: "/login" })}
-            className="np-btn w-full justify-start gap-2.5 px-3 py-2 text-[13px] font-medium text-secondary hover:bg-ink hover:text-ground"
+            title={collapsed ? "Log Out" : undefined}
+            aria-label="Log Out"
+            className="dash-sidebar-logout"
           >
             <LogOut className="w-[18px] h-[18px]" strokeWidth={1.8} />
-            Log Out
+            {!collapsed && <span>Log Out</span>}
           </button>
         </div>
       </nav>
 
-      {/* Mobile Bottom Nav — ruled, square */}
+      {/* Mobile Bottom Nav — compact floating dock */}
       <nav
         className="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 w-fit z-50"
         aria-label="Primary navigation"
       >
-        <div className="flex items-center justify-between gap-2 border border-rule bg-ground px-3 py-2">
+        <div className="dash-mobile-nav flex items-center justify-between gap-2 px-3 py-2">
           {/* Left group: Home, Sale */}
           <div className="flex items-center gap-1">
             {mobileNavItems.slice(0, 2).map((item) => {

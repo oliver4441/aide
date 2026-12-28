@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { formatMoney } from "@/lib/format";
 import UiSpinner from "@/components/ui/UiSpinner";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 interface Stats {
   totalBusinesses: number;
@@ -42,11 +43,11 @@ export default function AdminConsolePage() {
 
   if (status === "loading" || loading) {
     return (
-      <div className="space-y-8 font-reading">
+      <div className="dash-page space-y-8 font-reading">
         <div className="h-8 w-64 border-b border-rule" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-28 border border-rule" />
+            <div key={i} className="dash-page-panel h-28 animate-pulse opacity-60" />
           ))}
         </div>
       </div>
@@ -54,11 +55,12 @@ export default function AdminConsolePage() {
   }
 
   return (
-    <div className="space-y-8 font-reading">
-      <div className="border-b border-rule pb-6">
-        <h1 className="font-display text-2xl md:text-3xl font-black text-ink">Admin Console</h1>
-        <p className="font-display text-sm text-secondary mt-1">Platform management — Aide BETA</p>
-      </div>
+    <div className="dash-page space-y-8 font-reading">
+      <PageHeader
+        kicker="Platform"
+        title="Admin Console"
+        description="Platform management — Aide BETA"
+      />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Metric label="Businesses" value={String(stats?.totalBusinesses ?? 0)} />
@@ -79,13 +81,13 @@ export default function AdminConsolePage() {
 
       <Link
         href="/dashboard/admin/reviews"
-        className="block border border-rule bg-ground p-5 text-sm font-display font-black text-ink hover:bg-ground/70"
+        className="dash-page-panel block text-sm font-display font-semibold text-ink"
       >
         Manage Reviews →
       </Link>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="border border-rule bg-ground overflow-hidden">
+        <div className="dash-page-panel dash-page-panel--flush">
           <div className="px-5 py-4 border-b border-rule">
             <h2 className="font-display font-black text-ink">Recent Businesses</h2>
           </div>
@@ -116,7 +118,7 @@ export default function AdminConsolePage() {
           )}
         </div>
 
-        <div className="border border-rule bg-ground overflow-hidden">
+        <div className="dash-page-panel dash-page-panel--flush">
           <div className="px-5 py-4 border-b border-rule">
             <h2 className="font-display font-black text-ink">Recent Signups</h2>
           </div>
@@ -143,8 +145,8 @@ export default function AdminConsolePage() {
 
 function Metric({ label, value, sub }: { label: string; value: string; sub?: React.ReactNode }) {
   return (
-    <div className="border border-rule p-5 bg-ground">
-      <span className="text-xs font-display font-black uppercase tracking-wider text-secondary block mb-2">{label}</span>
+    <div className="dash-page-panel">
+      <span className="np-kicker block">{label}</span>
       <div className="font-display text-2xl font-black text-ink">{value}</div>
       {sub && <div className="text-xs mt-1">{sub}</div>}
     </div>

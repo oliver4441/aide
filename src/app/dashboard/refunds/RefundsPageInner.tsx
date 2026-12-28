@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { formatMoney } from "@/lib/format";
 import { useBusinessSettings } from "@/hooks/useBusinessSettings";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 interface Refund {
   id: string;
@@ -51,11 +52,11 @@ export default function RefundsPageInner() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div className="dash-page space-y-6">
         <div className="h-8 w-64 border-b border-rule" />
-        <div className="space-y-2">
+        <div className="space-y-3">
           {[...Array(3)].map((_, i) => (
-            <div key={i} className="h-20 border border-rule" />
+            <div key={i} className="dash-page-panel h-20 animate-pulse opacity-60" />
           ))}
         </div>
       </div>
@@ -65,37 +66,29 @@ export default function RefundsPageInner() {
   const totalRefunded = refunds.reduce((s, r) => s + Number(r.refundedTotal), 0);
 
   return (
-    <div className="space-y-8">
-      {/* Header — ruled */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-rule pb-6">
-        <div>
-          <p className="np-kicker mb-1">Operations</p>
-          <h1 className="font-display text-2xl md:text-3xl font-black text-ink mb-1">
-            Refunds
-          </h1>
-          <p className="font-display text-sm text-secondary">
-            {refunds.length} refund{refunds.length !== 1 ? "s" : ""} · {formatMoney(totalRefunded, business?.currency)} refunded
-          </p>
-        </div>
-        <a
-          href="/dashboard/sales"
-          className="np-btn"
-        >
-          Create Refund from Sales
-        </a>
-      </div>
+    <div className="dash-page space-y-8">
+      <PageHeader
+        kicker="Operations"
+        title="Refunds"
+        description={`${refunds.length} refund${refunds.length !== 1 ? "s" : ""} · ${formatMoney(totalRefunded, business?.currency)} refunded`}
+        actions={
+          <a href="/dashboard/sales" className="np-btn">
+            Create Refund from Sales
+          </a>
+        }
+      />
 
-      {/* Refund List — ruled rows */}
+      {/* Refund List */}
       {refunds.length === 0 && (
-        <div className="border border-rule p-8 text-center">
+        <div className="dash-empty border p-8 text-center">
           <p className="font-display text-sm text-secondary">No refunds yet.</p>
         </div>
       )}
-      <div className="space-y-0">
+      <div className="dash-list">
         {refunds.map((refund) => (
           <div
             key={refund.id}
-            className="flex items-start justify-between border-b border-rule px-4 py-4"
+            className="flex items-start justify-between"
           >
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">

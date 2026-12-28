@@ -10,6 +10,7 @@ import {
   defaultTemplateForBaseRole,
 } from "@/lib/roleTemplates.mjs";
 import { ACCESS_SCOPE } from "@/lib/rbacScope.mjs";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 interface Employee {
   id: string;
@@ -153,16 +154,17 @@ export default function TeamPageInner() {
   };
 
   return (
-    <div className="space-y-8 font-reading">
-      <div>
-        <h1 className="font-display text-2xl md:text-3xl font-black text-ink">Team &amp; Access</h1>
-        <p className="font-display text-sm text-secondary mt-1">
-          Assign job-function roles, limit each person to the data they need, and revoke access when they leave.
-        </p>
-        <Link href="/dashboard/settings" className="text-xs text-accent underline mt-2 inline-block">
-          Back to settings
-        </Link>
-      </div>
+    <div className="dash-page space-y-8 font-reading">
+      <PageHeader
+        kicker="Settings"
+        title="Team & Access"
+        description="Assign job-function roles, limit each person to the data they need, and revoke access when they leave."
+        actions={
+          <Link href="/dashboard/settings" className="np-btn">
+            Back to settings
+          </Link>
+        }
+      />
 
       {error && (
         <div className="border border-danger/40 bg-danger/10 p-3 text-sm text-danger" role="alert">
@@ -175,7 +177,7 @@ export default function TeamPageInner() {
         </div>
       )}
 
-      <form onSubmit={invite} className="border border-rule p-6 bg-ground space-y-4">
+      <form onSubmit={invite} className="dash-page-panel space-y-4">
         <div>
           <h2 className="font-display text-lg font-black text-ink">Invite a teammate</h2>
           <p className="text-xs text-secondary mt-1">
@@ -227,7 +229,7 @@ export default function TeamPageInner() {
         </p>
       </form>
 
-      <div className="border border-rule p-6 bg-ground">
+      <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">Employees</h2>
         {loading ? (
           <p className="text-sm text-secondary">Loading…</p>
@@ -359,7 +361,7 @@ export default function TeamPageInner() {
         )}
       </div>
 
-      <div className="border border-rule p-6 bg-ground">
+      <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">Pending invitations</h2>
         {invitations.filter((i) => !i.acceptedAt).length === 0 ? (
           <p className="text-sm text-secondary">No pending invitations.</p>

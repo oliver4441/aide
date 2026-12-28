@@ -6,6 +6,7 @@ import { useBusinessSettings } from "@/hooks/useBusinessSettings";
 import { formatMoney } from "@/lib/format";
 import { printReceipt } from "@/components/receipt/PrintReceipt";
 import SalesLog from "@/components/reports/SalesLog";
+import PageHeader from "@/components/dashboard/PageHeader";
 
 function exportCSV(sales: any[]) {
   const headers = ["Date", "Time", "Total", "Cost", "Profit", "Payment Method", "Items", "Cashier"];
@@ -58,19 +59,17 @@ export default function SalesPage() {
   }, [sales]);
 
   return (
-    <div className="space-y-8 font-reading">
-      {/* Header — ruled, 3:1 split */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-rule pb-6">
-        <div>
-          <h1 className="font-display text-2xl md:text-3xl font-black text-ink">Activity Log</h1>
-          <p className="font-display text-sm text-secondary mt-1">
-            {total} transaction{total !== 1 ? "s" : ""} — {formatMoney(totalRevenue)}
-          </p>
-        </div>
+    <div className="dash-page space-y-8 font-reading">
+      <PageHeader
+        kicker="Sales"
+        title="Activity Log"
+        description={`${total} transaction${total !== 1 ? "s" : ""} — ${formatMoney(totalRevenue)}`}
+        actions={
         <div className="relative">
           <button
             onClick={() => setExportMenu(!exportMenu)}
-            className="np-btn text-xs px-3 py-2"
+            className="np-btn"
+            aria-expanded={exportMenu}
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -83,16 +82,16 @@ export default function SalesPage() {
           {exportMenu && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setExportMenu(false)} />
-              <div className="absolute right-0 mt-1 z-20 border border-rule bg-ground py-1 min-w-[140px]">
+              <div className="dash-page-panel is-menu absolute right-0 mt-2 z-20 min-w-[152px]">
                 <button
                   onClick={() => { exportCSV(sales); setExportMenu(false); }}
-                  className="w-full text-left px-3 py-2 text-xs font-display text-secondary hover:text-ink"
+                  className="w-full text-left px-4 py-2.5 text-xs font-display text-secondary hover:text-ink"
                 >
                   Export as CSV
                 </button>
                 <button
                   onClick={() => { exportJSON(sales); setExportMenu(false); }}
-                  className="w-full text-left px-3 py-2 text-xs font-display text-secondary hover:text-ink"
+                  className="w-full text-left px-4 py-2.5 text-xs font-display text-secondary hover:text-ink"
                 >
                   Export as JSON
                 </button>
@@ -100,7 +99,8 @@ export default function SalesPage() {
             </>
           )}
         </div>
-      </div>
+        }
+      />
 
       {/* Activity Log */}
       <SalesLog
