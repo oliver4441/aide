@@ -171,7 +171,7 @@ export default function Sidebar() {
       {/* Desktop Sidebar */}
       <nav
         className={cn(
-          "hidden md:flex bg-ground fixed left-0 top-0 h-screen border-r border-rule flex-col z-40",
+          "hidden md:flex bg-ground fixed left-0 top-0 h-screen border-r border-rule flex-col z-40 transition-[width] duration-300 ease-out",
           collapsed ? "w-[72px]" : "w-[260px]"
         )}
       >
