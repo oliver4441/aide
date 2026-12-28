@@ -188,9 +188,12 @@ export default function SignIn({ onModeChange }: SignInProps) {
         <button type="button" onClick={() => onModeChange("signup")} className="text-xs font-bold text-secondary hover:text-ink hover:underline">
           New here? Create an account
         </button>
-        <span className="text-xs font-bold text-secondary hover:text-ink hover:underline cursor-pointer">
+        <a
+          href="/forgot-password"
+          className="text-xs font-bold text-secondary hover:text-ink hover:underline"
+        >
           Forgot password?
-        </span>
+        </a>
       </div>
 
       {/* Google OAuth */}
