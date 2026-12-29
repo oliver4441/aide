@@ -24,6 +24,7 @@ import {
   Clock,
   Landmark,
   Upload,
+  CreditCard,
   PanelLeftClose,
   PanelLeftOpen,
   type LucideIcon,
@@ -72,6 +73,7 @@ const navSections: NavSection[] = [
     title: "Account",
     items: [
       { label: "Settings", href: "/dashboard/settings", icon: "settings", offlineReady: true },
+      { label: "Billing", href: "/dashboard/billing", icon: "billing", offlineReady: false },
       { label: "Calculator", href: "/dashboard/calculator", icon: "calculator", offlineReady: true },
       { label: "Help", href: "/help", icon: "help", offlineReady: false },
     ],
@@ -92,6 +94,7 @@ const navIcons: Record<string, LucideIcon> = {
   financials: Landmark,
   import: Upload,
   settings: Settings,
+  billing: CreditCard,
   calculator: Calculator,
   help: HelpCircle,
   shield: Shield,
@@ -116,6 +119,7 @@ const moreSheetItems = [
   { label: "Shifts", href: "/dashboard/shifts", icon: "shifts" },
   { label: "Refunds", href: "/dashboard/refunds", icon: "refunds" },
   { label: "Settings", href: "/dashboard/settings", icon: "settings" },
+  { label: "Billing", href: "/dashboard/billing", icon: "billing" },
   { label: "Calculator", href: "/dashboard/calculator", icon: "calculator" },
   { label: "Help Center", href: "/help", icon: "help" },
 ];

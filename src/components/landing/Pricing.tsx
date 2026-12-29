@@ -36,7 +36,7 @@ const plans: Plan[] = [
     description: "For growing shops syncing stock and sales across phone and counter.",
     popular: true,
     cta: "Get Growth",
-    href: "/login",
+    href: "/dashboard/billing",
     features: [
       "Unlimited products & categories",
       "Multi-device cloud sync",
@@ -51,7 +51,7 @@ const plans: Plan[] = [
     period: "/month",
     description: "For multi-branch teams that need shared visibility and higher limits.",
     cta: "Start with Business",
-    href: "/login",
+    href: "/dashboard/billing",
     features: [
       "Everything in Growth",
       "Multiple branches & staff access",
@@ -75,7 +75,8 @@ export default function Pricing() {
               Start free, upgrade as you grow
             </h2>
             <p className="mt-4 text-pretty font-reading text-sm leading-6 text-secondary sm:text-[15px]">
-              No hidden fees or hardware lock-in. Pick the plan that fits your counter today.
+              No hidden fees or hardware lock-in. Pay securely with M-Pesa and upgrade the moment your
+              counter is ready.
             </p>
           </div>
         </ScrollFadeIn>
