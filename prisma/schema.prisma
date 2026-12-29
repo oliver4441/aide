@@ -212,6 +212,7 @@ model Organization {
   platformInvoices     PlatformInvoice[]
   platformEvents       PlatformWebhookEvent[]
   platformNotes        PlatformSupportNote[]
+  platformMpesaCheckouts PlatformMpesaCheckout[]
 
   // AIDE-19 / AIDE-03: immutable audit trail
   auditEvents     AuditEvent[]
@@ -1967,9 +1968,10 @@ model PlatformSubscription {
   createdAt              DateTime                   @default(now())
   updatedAt              DateTime                   @updatedAt
 
-  invoices PlatformInvoice[]
-  events   PlatformWebhookEvent[]
-  notes    PlatformSupportNote[]
+  invoices       PlatformInvoice[]
+  events         PlatformWebhookEvent[]
+  notes          PlatformSupportNote[]
+  mpesaCheckouts PlatformMpesaCheckout[]
 
   @@index([status])
   @@index([currentPeriodEnd])
@@ -1999,6 +2001,8 @@ model PlatformInvoice {
   events   PlatformWebhookEvent[]
   notes    PlatformSupportNote[]
 
+  mpesaCheckouts PlatformMpesaCheckout[]
+
   @@index([organizationId])
   @@index([status])
   @@index([issuedAt])
@@ -2010,6 +2014,7 @@ model PlatformPayment {
   id                String                @id @default(cuid())
   invoice           PlatformInvoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   invoiceId         String
+  provider          String                @default("stripe")
   providerPaymentId String?               @unique
   status            PlatformPaymentStatus @default(PENDING)
   amount            Decimal               @db.Decimal(19, 4)
@@ -2126,6 +2131,61 @@ model ServiceStatus {
 }
 
 /// Platform incident (public summary only; no tenant data or stack traces).
+/// One M-Pesa STK Push attempt against a platform invoice (Daraja STK Push /
+/// Lipa Na M-Pesa Online). Mirrors the asynchronous provider flow: the request
+/// is accepted synchronously (CheckoutRequestID returned), the final result
+/// arrives on the confirmation URL or via a later status query. The payment is
+/// only ever credited from a confirmed, amount-checked result — never from the
+/// synchronous "accepted" acknowledgement.
+model PlatformMpesaCheckout {
+  id                String                     @id @default(cuid())
+  provider          String                     @default("daraja")
+  /// Safaricom's CheckoutRequestID — the only id present in both the callback
+  /// and the status query. Unique so a replayed callback can never double-credit.
+  checkoutRequestId String                     @unique
+  merchantRequestId String?
+  accountReference  String
+  invoice           PlatformInvoice?           @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  invoiceId         String?
+  subscription      PlatformSubscription?      @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  subscriptionId    String?
+  organization      Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId    String
+  /// Masked in admin views; the full MSISDN (2547XXXXXXXX) is kept for query.
+  phoneNumber       String
+  amount            Decimal                    @db.Decimal(19, 4)
+  currency          String                     @default("KES")
+  status            PlatformMpesaCheckoutStatus @default(PENDING)
+  /// Purpose distinguishes a first subscription charge from an on-demand renewal.
+  purpose           String                     @default("SUBSCRIPTION")
+  /// Daraja result fields, populated once the prompt resolves.
+  resultCode        String?
+  resultDesc        String?
+  receiptNumber     String?
+  /// Redacted projection of the raw callback/query body — never the full body.
+  payloadSummary    Json?
+  attempts          Int                        @default(0)
+  requestedAt       DateTime                   @default(now())
+  confirmedAt       DateTime?
+  expiresAt         DateTime?
+  lastPolledAt      DateTime?
+  failureReason     String?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+
+  @@index([organizationId, status])
+  @@index([invoiceId])
+  @@index([status, requestedAt])
+}
+
+enum PlatformMpesaCheckoutStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELED
+  EXPIRED
+}
+
 model PlatformIncident {
   id         String   @id @default(cuid())
   title      String
