@@ -51,6 +51,31 @@ type ParsedStk = {
   transactionDate?: Date | null;
 };
 
+/**
+ * Mirrors the `PlatformMpesaCheckoutStatus` enum in prisma/schema.prisma.
+ * Kept as a local literal union rather than importing from `@prisma/client` so
+ * this module also type-checks before the client has been generated. Prisma
+ * accepts the matching literal, and `asCheckoutStatus` below is the single place
+ * a computed state enters the column — if the enum gains a member, add it here
+ * and TypeScript flags any call site that forgets it.
+ */
+type MpesaCheckoutStatus = "PENDING" | "PAID" | "FAILED" | "CANCELED" | "EXPIRED";
+
+const MPESA_CHECKOUT_STATUSES: readonly MpesaCheckoutStatus[] = [
+  "PENDING",
+  "PAID",
+  "FAILED",
+  "CANCELED",
+  "EXPIRED",
+];
+
+/** Narrow a computed result state to a real enum member; never write a stray string. */
+function asCheckoutStatus(state: string): MpesaCheckoutStatus {
+  return (MPESA_CHECKOUT_STATUSES as readonly string[]).includes(state)
+    ? (state as MpesaCheckoutStatus)
+    : "PENDING";
+}
+
 /** Add one billing interval to a date, clamping month-end overflow. */
 export function addInterval(from: Date, interval: string): Date {
   const d = new Date(from.getTime());
@@ -582,7 +607,7 @@ export async function applyCheckoutResult(organizationId: string | null, parsed:
     await prisma.platformMpesaCheckout.update({
       where: { id: checkout.id },
       data: {
-        status: mapped.state,
+        status: asCheckoutStatus(mapped.state),
         resultCode: parsed.resultCode,
         resultDesc: parsed.resultDesc || mapped.message,
         failureReason: mapped.message,
@@ -661,6 +686,8 @@ export async function getCheckoutStatus(organizationId: string, checkoutRequestI
   }
 
   const fresh = await prisma.platformMpesaCheckout.findUnique({ where: { id: checkout.id } });
+  // The row can only vanish if it was deleted under us; treat it as gone.
+  if (!fresh) throw new BillingError("Payment request not found.", 404);
   // Past its TTL and still unresolved → the customer never acted. Expire it.
   if (fresh.status === "PENDING" && fresh.expiresAt && new Date(fresh.expiresAt) <= new Date()) {
     await prisma.platformMpesaCheckout.update({
