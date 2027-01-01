@@ -1,6 +1,12 @@
 "use client";
 
-import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_HREF } from "@/lib/site";
+import {
+  SUPPORT_EMAIL,
+  SUPPORT_PHONE,
+  SUPPORT_PHONE_HREF,
+  HELP_CENTRE_URL,
+  HELP_CENTRE_HOST,
+} from "@/lib/site";
 
 export default function ContactSection() {
   const openChat = () => {
@@ -59,6 +65,26 @@ export default function ContactSection() {
             {SUPPORT_PHONE}
           </a>
         </div>
+      </div>
+
+      {/* Main Omix help centre — for anything beyond Aide */}
+      <div className="mt-6 flex flex-col gap-3 border border-rule bg-ground p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3 className="font-display font-black text-ink mb-1">Need more help somewhere else?</h3>
+          <p className="text-secondary text-sm">
+            This page covers Aide. For help with any Omix Digital Solutions
+            product or service, visit our main help centre at{" "}
+            <span className="font-semibold text-ink">{HELP_CENTRE_HOST}</span>.
+          </p>
+        </div>
+        <a
+          href={HELP_CENTRE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="np-btn np-btn--accent text-sm px-4 py-2 shrink-0"
+        >
+          Visit {HELP_CENTRE_HOST} →
+        </a>
       </div>
     </section>
   );

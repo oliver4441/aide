@@ -18,6 +18,8 @@ export type FaqCategory =
   | "Getting started"
   | "Selling & receipts"
   | "Offline & sync"
+  | "Plans & billing"
+  | "Service status"
   | "Data & privacy"
   | "Devices & apps";
 
@@ -31,6 +33,8 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
   "Getting started",
   "Selling & receipts",
   "Offline & sync",
+  "Plans & billing",
+  "Service status",
   "Data & privacy",
   "Devices & apps",
 ];
@@ -106,6 +110,34 @@ export const FAQS: Faq[] = [
     question: "Can I use Aide on more than one device?",
     answer:
       "Yes. Sign in with the same account on each device. Data syncs through your account whenever a device is online, so a sale rung up on the phone appears on the shop till once both have synced.",
+  },
+  {
+    category: "Offline & sync",
+    question: "What do I do if a sale has not synced yet?",
+    answer:
+      "Open Settings → Sync health. It shows what is still waiting to upload from this device, anything that needs your attention, and when the last sync ran — tap 'Sync now' there (or in the dashboard header) to push straight away. If this device's outbox is empty but another device still looks out of date, the delay is probably on the platform: check the service status page below.",
+  },
+
+  // ---------------------------------------------------------------- plans & billing
+  {
+    category: "Plans & billing",
+    question: "How do I pay for Aide?",
+    answer:
+      "Go to Billing in the dashboard sidebar, choose a plan, and enter the M-Pesa number to pay from. Safaricom sends an STK Push prompt to that phone — approve it with your M-Pesa PIN and your plan activates as soon as the payment is confirmed; the billing page waits for confirmation automatically, usually within seconds. A free plan activates immediately with no prompt. This is separate from recording M-Pesa payments from your own customers at the POS.",
+  },
+  {
+    category: "Plans & billing",
+    question: "How do I check, renew or change my plan?",
+    answer:
+      "The Billing page shows your current plan, its status and renewal date, your past invoices and M-Pesa payment receipts. When a renewal is due, a 'Renew with M-Pesa' button appears there. Choosing a different paid plan upgrades you, and cancelling stops renewal at the end of the current period instead of cutting you off immediately.",
+  },
+
+  // ---------------------------------------------------------------- service status
+  {
+    category: "Service status",
+    question: "How do I know if Aide itself is having a problem?",
+    answer:
+      `Visit ${SITE_URL}/status — the public status page needs no sign-in and shows the overall state of Aide, any published incidents and scheduled maintenance. Inside the app, Settings → Service Status links to the same page. If it reports everything operational but a sale has not synced on this device, open Settings → Sync health to check this device's outbox instead — that tells a device problem apart from a platform one.`,
   },
 
   // ---------------------------------------------------------------- data & privacy
