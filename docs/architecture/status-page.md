@@ -78,6 +78,19 @@ distinguish a platform incident from a local device/network problem.
 - `GET /api/status` — **no auth**, returns `{ version, updatedAt, overall,
   components[], incidents[], maintenance[] }` with **strictly public fields**.
 - `GET /api/status/[id]` — public incident detail (published only).
+- `GET /api/health` — **no auth**, machine probe for external uptime
+  monitors (not humans; the status page above is for them). Production URL:
+  `https://aide.omixsystems.store/api/health`. Default ("ready") mode runs
+  `SELECT 1` via Prisma with a 3s timeout and returns `200 {status:"ok"}`
+  or `503 {status:"error", checks:{database:{status:"down",error:
+  "timeout"|"unreachable"}}}`; `?live=1` skips the database round-trip
+  (liveness only, always `200` while the process answers). `HEAD` mirrors
+  `GET` with no body. Responses are `Cache-Control: no-store`, never
+  cached, and never leak hostnames, connection strings or raw errors
+  (see `src/lib/healthCore.mjs`). Point the monitor at this URL rather
+  than `/api/status`: `/api/health` fails (503) the moment the database —
+  and therefore authenticated traffic — is unreachable, while
+  `/api/status` reports the last *published* monitoring state.
 
 ### Admin publishing API (all `requirePlatformAdmin(PERMISSIONS.MANAGE_STATUS)`)
 - `GET/POST /api/admin/status/incidents`
