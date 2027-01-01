@@ -5,6 +5,7 @@ import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { gateRequest, approvalResponse } from "@/lib/approvalReplay";
 import { hasPermission, Permission } from "@/lib/rbac";
 import { postEntry } from "@/lib/accounting/post";
+import { recordMovement } from "@/lib/inventoryLedger";
 
 /**
  * AIDE-11: Refund management API (POS-10).
@@ -221,6 +222,14 @@ export async function POST(request: NextRequest) {
             await tx.product.updateMany({
               where: { id: line.productId, businessId },
               data: { quantity: { increment: line.quantity } },
+            });
+            await recordMovement(tx, {
+              businessId,
+              type: "RETURN",
+              quantityDelta: line.quantity,
+              unitCost: String(line.cost ?? 0),
+              reference: `refund:${created.id}`,
+              productId: line.productId,
             });
           }
         }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   stockOnHand, movingAverageCost, profitMargin, validateTransfer,
   MOVEMENT_TYPES,
-} from '../../src/lib/inventoryLedger.mjs';
+} from '../../src/lib/inventoryLedgerCore.mjs';
 
 test('stock on hand is the signed sum of movements', () => {
   assert.equal(stockOnHand([{ quantityDelta: 10 }, { quantityDelta: -3 }, { quantityDelta: 2 }]), 9);

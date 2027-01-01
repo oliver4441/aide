@@ -15,6 +15,7 @@ import {
 } from "@/lib/importEngine.mjs";
 import { ForbiddenError } from "@/lib/apiAuth";
 import { hasPermission, Permission } from "@/lib/rbac";
+import { recordMovement } from "@/lib/inventoryLedger";
 
 export const IMPORT_BRIDGE_VERSION = 1;
 export const MAX_BODY_BYTES = 8 * 1024 * 1024; // rough cap; rows are also capped
@@ -376,6 +377,20 @@ export async function commitImport(
                 errorReport.push({ row: row.row, errors: ["Could not update matched product"] });
                 return;
               }
+              if (typeof updateData.quantity === "number") {
+                const delta = updateData.quantity - Number(existing.quantity);
+                if (delta !== 0) {
+                  await recordMovement(tx, {
+                    businessId,
+                    type: "ADJUSTMENT",
+                    quantityDelta: delta,
+                    unitCost: String(existing.buyingPrice ?? 0),
+                    reference: `import-update:${plan.existingId}`,
+                    productId: plan.existingId,
+                    notes: "Import merge quantity change",
+                  });
+                }
+              }
               updatedSnapshot.push({ id: plan.existingId, entity: "PRODUCTS", prior });
               updatedCount++;
             } else {
@@ -395,6 +410,17 @@ export async function commitImport(
                 },
                 select: { id: true },
               });
+              if ((data.quantity ?? 0) > 0 && !data.isService) {
+                await recordMovement(tx, {
+                  businessId,
+                  type: "RECEIPT",
+                  quantityDelta: data.quantity as number,
+                  unitCost: String(data.buyingPrice ?? 0),
+                  reference: `import-create:${created.id}`,
+                  productId: created.id,
+                  notes: "Imported opening stock",
+                });
+              }
               createdProductIds.push(created.id);
               createdCount++;
             }

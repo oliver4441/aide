@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { hasPermission, Permission } from "@/lib/rbac";
 import { postEntry } from "@/lib/accounting/post";
+import { recordMovement } from "@/lib/inventoryLedger";
 
 /**
  * AIDE-11: Refund detail and status update.
@@ -110,6 +111,14 @@ export async function PATCH(
               await tx.product.updateMany({
                 where: { id: saleItem.productId, businessId },
                 data: { quantity: { increment: line.quantity } },
+              });
+              await recordMovement(tx, {
+                businessId,
+                type: "RETURN",
+                quantityDelta: line.quantity,
+                unitCost: String(line.cost ?? saleItem.cost ?? 0),
+                reference: `refund:${refund.id}`,
+                productId: saleItem.productId,
               });
             }
           }

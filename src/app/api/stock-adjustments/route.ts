@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { hasPermission, Permission } from "@/lib/rbac";
 import { gateRequest, approvalResponse } from "@/lib/approvalReplay";
+import { recordAdjustmentMovement } from "@/lib/inventoryLedger";
 
 /**
  * AIDE-10: Stock adjustment management API.
@@ -164,7 +165,7 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      return tx.stockAdjustment.create({
+      const created = await tx.stockAdjustment.create({
         data: {
           businessId,
           adjustmentNo,
@@ -184,6 +185,19 @@ export async function POST(request: NextRequest) {
           },
         },
       });
+
+      for (const line of adjustmentLines) {
+        if (!line.productId) continue;
+        await recordAdjustmentMovement(tx, {
+          businessId,
+          adjustmentId: created.id,
+          quantityDelta: line.quantityDelta,
+          unitCost: String(line.unitCost),
+          productId: line.productId,
+        });
+      }
+
+      return created;
     });
 
     return NextResponse.json(fullAdjustment, { status: 201 });

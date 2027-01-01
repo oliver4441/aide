@@ -6,7 +6,7 @@
  */
 import { prisma } from "./prisma";
 import { recordAudit } from "./audit";
-import { validateTransfer } from "./inventoryLedger.mjs";
+import { validateTransfer } from "./inventoryLedgerCore.mjs";
 import type { StockMovementType } from "@prisma/client";
 
 type Tx = any;
