@@ -5,6 +5,7 @@ import { formatMoney } from "@/lib/format";
 import { useBusinessSettings } from "@/hooks/useBusinessSettings";
 import { useSession } from "next-auth/react";
 import PageHeader from "@/components/dashboard/PageHeader";
+import PayrollSummaryPanel from "@/components/dashboard/PayrollSummaryPanel";
 
 interface Shift {
   id: string;
@@ -223,6 +224,9 @@ export default function ShiftsPageInner() {
           })}
         </div>
       </div>
+
+      {/* Payroll-ready time register from closed shifts */}
+      <PayrollSummaryPanel />
 
       {/* Open Shift Modal */}
       {showOpenModal && (

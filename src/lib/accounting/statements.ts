@@ -500,3 +500,79 @@ export async function trialBalance(
     balanced: Math.abs(totalDebit - totalCredit) < 0.01,
   };
 }
+
+/**
+ * VAT summary for a period, derived from the general ledger.
+ *
+ * Accounts are recognised by name/code containing "VAT" (the standard
+ * chart posts output VAT to 2010 VAT Payable). They are grouped as:
+ * - Output VAT — tax charged on sales (payable/recoverable-payable names)
+ * - Input VAT — tax recoverable on purchases (input/recoverable/receivable)
+ * - Other VAT accounts — anything VAT-named that fits neither group
+ *
+ * Line balances are debit − credit (trial-balance convention): output VAT
+ * therefore shows negative when credits dominate. `netVatPayable` is the
+ * amount to remit for the period: output credits less input debits across
+ * all VAT accounts. A negative result is a VAT receivable (refund) position.
+ */
+export async function vatSummary(
+  businessId: string,
+  dateRange?: DateRange
+): Promise<{
+  period: { from: string; to: string };
+  outputVat: StatementSection;
+  inputVat: StatementSection;
+  otherVat: StatementSection;
+  totalVatBalance: number;
+  netVatPayable: number;
+}> {
+  const accounts = await prisma.account.findMany({
+    where: {
+      businessId,
+      OR: [
+        { name: { contains: "VAT", mode: "insensitive" } },
+        { code: "2010" },
+      ],
+    },
+    select: { id: true, code: true, name: true, type: true },
+    orderBy: { code: "asc" },
+  });
+
+  const classify = (a: { code: string; name: string }): "output" | "input" | "other" => {
+    const name = a.name.toLowerCase();
+    if (/input|recoverable|receivable/.test(name)) return "input";
+    if (/output|payable/.test(name) || a.code === "2010") return "output";
+    return "other";
+  };
+
+  const grouped: Record<"output" | "input" | "other", typeof accounts> = {
+    output: [],
+    input: [],
+    other: [],
+  };
+  for (const acc of accounts) grouped[classify(acc)].push(acc);
+
+  const balances = await getAccountBalancesForPeriod(
+    businessId,
+    accounts.map((a) => a.id),
+    dateRange
+  );
+
+  const outputVat = buildSection("Output VAT", grouped.output, balances, "debit");
+  const inputVat = buildSection("Input VAT", grouped.input, balances, "debit");
+  const otherVat = buildSection("Other VAT accounts", grouped.other, balances, "debit");
+
+  const totalVatBalance = outputVat.total + inputVat.total + otherVat.total;
+
+  const from = dateRange?.from ? dateRange.from.toISOString().split("T")[0] : "All time";
+  const to = dateRange?.to ? dateRange.to.toISOString().split("T")[0] : "Present";
+
+  return {
+    period: { from, to },
+    outputVat,
+    inputVat,
+    otherVat,
+    totalVatBalance,
+    netVatPayable: -totalVatBalance,
+  };
+}

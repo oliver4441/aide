@@ -7,8 +7,9 @@ import { AIDE_ACCOUNTING_BRANDING } from "@/lib/accountingBranding.mjs";
 import { KENYA_DEFAULTS, buildFinancialCsv } from "@/lib/kenyaLocalization.mjs";
 import { summarizeSyncQueue } from "@/lib/accountingOfflineSync.mjs";
 import PageHeader from "@/components/dashboard/PageHeader";
+import BankReconciliationPanel from "@/components/financials/BankReconciliationPanel";
 
-type Tab = "pl" | "balance" | "cashflow" | "trial";
+type Tab = "pl" | "balance" | "cashflow" | "trial" | "vat" | "bank";
 
 interface StatementLine {
   accountCode: string;
@@ -60,13 +61,22 @@ export default function FinancialsPageInner() {
   const [toDate, setToDate] = useState(() => new Date().toISOString().split("T")[0]);
 
   const fetchStatement = useCallback(async () => {
+    if (tab === "bank") {
+      // Bank reconciliation is a stateless, in-browser tool (see
+      // BankReconciliationPanel) — there is no statement to fetch.
+      setRows([]);
+      setSummaryTotal(0);
+      setSummaryLabel("Bank reconciliation");
+      return;
+    }
     setLoading(true);
     try {
-      const endpoints: Record<Tab, string> = {
+      const endpoints: Record<Exclude<Tab, "bank">, string> = {
         pl: `/api/statements/pl?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}`,
         balance: `/api/statements/balance-sheet?atDate=${encodeURIComponent(toDate)}`,
         cashflow: `/api/statements/cash-flow?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}`,
         trial: `/api/statements/trial-balance?atDate=${encodeURIComponent(toDate)}`,
+        vat: `/api/statements/vat?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}`,
       };
       const res = await fetch(endpoints[tab]);
       if (!res.ok) {
@@ -105,6 +115,14 @@ export default function FinancialsPageInner() {
         setRows(nextRows);
         setSummaryLabel("Net Change in Cash");
         setSummaryTotal(Number(data.netChangeInCash || 0));
+      } else if (tab === "vat") {
+        appendSectionRows(nextRows, data.outputVat);
+        appendSectionRows(nextRows, data.inputVat);
+        appendSectionRows(nextRows, data.otherVat);
+        setRows(nextRows);
+        const netPayable = Number(data.netVatPayable || 0);
+        setSummaryLabel(netPayable >= 0 ? "Net VAT payable (period)" : "Net VAT receivable (period)");
+        setSummaryTotal(netPayable);
       } else {
         for (const line of data.lines || []) {
           nextRows.push({
@@ -134,6 +152,8 @@ export default function FinancialsPageInner() {
     { key: "balance", label: "Balance Sheet" },
     { key: "cashflow", label: "Cash Flow" },
     { key: "trial", label: "Trial Balance" },
+    { key: "vat", label: "VAT & Tax" },
+    { key: "bank", label: "Bank Reconciliation" },
   ];
 
   return (
@@ -141,7 +161,7 @@ export default function FinancialsPageInner() {
       <PageHeader
         kicker={AIDE_ACCOUNTING_BRANDING.productName}
         title="Financial Statements"
-        description={`Profit & Loss, Balance Sheet, Cash Flow, and Trial Balance · ${KENYA_DEFAULTS.timezone} (${business?.currency || KENYA_DEFAULTS.currency})`}
+        description={`Profit & Loss, Balance Sheet, Cash Flow, Trial Balance, VAT summary and bank reconciliation · ${KENYA_DEFAULTS.timezone} (${business?.currency || KENYA_DEFAULTS.currency})`}
         actions={
           <>
             <span className="dash-status-pill">
@@ -173,7 +193,7 @@ export default function FinancialsPageInner() {
 
       {/* Date Range — inline */}
       <div className="dash-page-panel flex items-end gap-6 flex-wrap">
-        {(tab === "pl" || tab === "cashflow") && (
+        {(tab === "pl" || tab === "cashflow" || tab === "vat") && (
           <div>
             <label className="np-kicker">From</label>
             <input
@@ -185,7 +205,7 @@ export default function FinancialsPageInner() {
           </div>
         )}
         <div>
-          <label className="np-kicker">{tab === "pl" || tab === "cashflow" ? "To" : "As Of"}</label>
+          <label className="np-kicker">{tab === "pl" || tab === "cashflow" || tab === "vat" ? "To" : "As Of"}</label>
           <input
             type="date"
             value={toDate}
@@ -216,6 +236,10 @@ export default function FinancialsPageInner() {
         ))}
       </div>
 
+      {tab === "bank" ? (
+        <BankReconciliationPanel currency={business?.currency} />
+      ) : (
+      <>
       {/* Statement Table */}
       <div className="dash-page-panel dash-page-panel--flush overflow-x-auto">
         <table className="w-full font-display text-sm">
@@ -263,6 +287,8 @@ export default function FinancialsPageInner() {
           </tbody>
         </table>
       </div>
+      </>
+      )}
 
       {/* Legal & AGPL-3.0 Attribution Notice */}
       <footer className="dash-page-footer flex flex-wrap items-center justify-between gap-2">

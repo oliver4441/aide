@@ -20,6 +20,7 @@ export type FaqCategory =
   | "Offline & sync"
   | "Plans & billing"
   | "Service status"
+  | "Accounting, tax & integrations"
   | "Data & privacy"
   | "Devices & apps";
 
@@ -35,6 +36,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
   "Offline & sync",
   "Plans & billing",
   "Service status",
+  "Accounting, tax & integrations",
   "Data & privacy",
   "Devices & apps",
 ];
@@ -178,6 +180,32 @@ export const FAQS: Faq[] = [
     question: "How do I report a bug or ask for a feature?",
     answer:
       `Open the Help Centre from the question-mark button inside the app, start a live chat, or email ${SUPPORT_EMAIL}. We read every message and reply as soon as we can.`,
+  },
+
+  // ------------------------------------------- accounting, tax & integrations
+  {
+    category: "Accounting, tax & integrations",
+    question: "Can I import and reconcile my bank or M-Pesa statement?",
+    answer:
+      "Yes. In Financials, open the Bank Reconciliation tab and upload (or paste) the CSV your bank or M-Pesa provides. Aide recognises Kenyan bank and mobile-money formats, flags duplicate rows, checks the running balance, auto-categorises transactions (salary, KRA, utilities, bank charges…) and can match credits to your recorded sales by exact amount. The file is processed in your browser and nothing posts to your ledger automatically — export the reconciled CSV for your bookkeeper. There is no live bank feed: Kenyan banks do not offer one to small-business tools, so statement CSV import is the supported path.",
+  },
+  {
+    category: "Accounting, tax & integrations",
+    question: "Where do I get my VAT and compliance reports?",
+    answer:
+      "Financials now includes a VAT & Tax tab with a period VAT summary — output VAT, input VAT and the net amount payable to (or refundable from) KRA — taken from your VAT accounts in the general ledger. The same page keeps your audit-ready Profit & Loss, Balance Sheet, Cash Flow and Trial Balance, all exportable to CSV. If the VAT numbers look empty, check that your sales and purchases are posting VAT journals to a VAT account (code 2010 in the standard chart).",
+  },
+  {
+    category: "Accounting, tax & integrations",
+    question: "Can Aide connect to my CRM, e-commerce store or other systems?",
+    answer:
+      "Yes, through Settings → Integrations & API. Owners and Managers can create scoped API keys (products, sales, customers, inventory — read and/or write) and signed webhooks for events such as sale.created and payment.received. Give each integration its own key so you can revoke it independently; keys and webhook secrets are shown once, so store them in a password manager. Aide does not host a native app marketplace — partners and developers build connections on these keys, which is how the data flows once instead of being typed twice.",
+  },
+  {
+    category: "Accounting, tax & integrations",
+    question: "Does Aide run payroll?",
+    answer:
+      "Aide tracks the time payroll is built from, rather than running payroll itself. The Shifts page has a payroll time register: per-cashier hours from closed shifts, plus sales handled, refunds and tips for the period, exportable as CSV for your accountant or payroll provider. Salary rates, PAYE, NSSF/SHA deductions and payslips stay in your payroll process. Who can see what is controlled by Team role templates in Settings → Team & Access.",
   },
 ];
 
