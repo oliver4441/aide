@@ -6,7 +6,7 @@
  */
 import { prisma } from "./prisma";
 import { recordAudit } from "./audit";
-import { validateTransfer } from "./inventoryLedger.mjs";
+import { validateTransfer } from "./inventoryLedgerCore.mjs";
 import type { StockMovementType } from "@prisma/client";
 
 type Tx = any;
@@ -63,7 +63,7 @@ export async function recordSaleMovements(tx: Tx, { businessId, saleId, items }:
 }
 
 /** Append an ADJUSTMENT movement for a stock adjustment line. */
-export async function recordAdjustmentMovement(tx: Tx, input: MovementInput & { adjustmentId: string }) {
+export async function recordAdjustmentMovement(tx: Tx, input: Omit<MovementInput, "type"> & { adjustmentId: string }) {
   return recordMovement(tx, {
     businessId: input.businessId,
     type: "ADJUSTMENT",

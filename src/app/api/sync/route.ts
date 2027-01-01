@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { resolveConflict, checkStockOversell } from "@/lib/conflicts";
 import { postSale, seedChartOfAccounts } from "@/lib/accounting/post";
+import { recordSaleMovements } from "@/lib/inventoryLedger";
 import { hasPermission, Permission } from "@/lib/rbac";
 import { selectPolicy } from "@/lib/approvalEngine.mjs";
 
@@ -495,18 +496,26 @@ async function handleSaleMutation(
       string,
       Array<{ delta: number; timestamp: string }>
     >();
+    // Append-only ledger rows for this sale (same tx), mirroring POST /api/sales.
+    const movementItems: Array<{ productId: string; quantity: number; cost: number; isService: boolean }> = [];
 
     for (const item of items) {
       let validProductId: string | null = null;
       if (item.productId) {
         const product = await tx.product.findUnique({
           where: { id: String(item.productId) },
-          select: { id: true, businessId: true },
+          select: { id: true, businessId: true, isService: true },
         });
         if (!product || product.businessId !== businessId) {
           throw new Error(`Product ${item.productId} does not belong to business`);
         }
         validProductId = product.id;
+        movementItems.push({
+          productId: validProductId,
+          quantity: Number(item.quantity),
+          cost: Number(item.cost ?? 0),
+          isService: Boolean(product.isService),
+        });
 
         const list = movementsByProduct.get(validProductId) ?? [];
         list.push({
@@ -528,6 +537,8 @@ async function handleSaleMutation(
         },
       });
     }
+
+    await recordSaleMovements(tx, { businessId, saleId: sale.id, items: movementItems });
 
     for (const [productId, movements] of Array.from(movementsByProduct.entries())) {
       const product = await tx.product.findUnique({ where: { id: productId } });

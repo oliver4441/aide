@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { hasPermission, Permission } from "@/lib/rbac";
+import { recordMovement } from "@/lib/inventoryLedger";
 
 export const dynamic = "force-dynamic";
 
@@ -83,20 +84,34 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const product = await prisma.product.create({
-      data: {
-        name,
-        sku: typeof body.sku === "string" && body.sku.trim() ? body.sku.trim() : null,
-        buyingPrice,
-        sellingPrice,
-        quantity,
-        lowStock,
-        isService: Boolean(body.isService),
-        categoryId: body.categoryId ? String(body.categoryId) : null,
-        imageUrl: typeof body.imageUrl === "string" && body.imageUrl ? body.imageUrl : null,
-        thumbnailUrl: typeof body.thumbnailUrl === "string" && body.thumbnailUrl ? body.thumbnailUrl : null,
-        businessId,
-      },
+    const product = await prisma.$transaction(async (tx) => {
+      const created = await tx.product.create({
+        data: {
+          name,
+          sku: typeof body.sku === "string" && body.sku.trim() ? body.sku.trim() : null,
+          buyingPrice,
+          sellingPrice,
+          quantity,
+          lowStock,
+          isService: Boolean(body.isService),
+          categoryId: body.categoryId ? String(body.categoryId) : null,
+          imageUrl: typeof body.imageUrl === "string" && body.imageUrl ? body.imageUrl : null,
+          thumbnailUrl: typeof body.thumbnailUrl === "string" && body.thumbnailUrl ? body.thumbnailUrl : null,
+          businessId,
+        },
+      });
+      if (quantity > 0 && !body.isService) {
+        await recordMovement(tx, {
+          businessId,
+          type: "RECEIPT",
+          quantityDelta: quantity,
+          unitCost: String(buyingPrice),
+          reference: `product-create:${created.id}`,
+          productId: created.id,
+          notes: "Opening stock",
+        });
+      }
+      return created;
     });
 
     return NextResponse.json(product, { status: 201 });

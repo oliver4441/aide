@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser, canAccessBusiness, toAuthError } from "@/lib/apiAuth";
 import { gateRequest, approvalResponse } from "@/lib/approvalReplay";
 import { hasPermission, Permission } from "@/lib/rbac";
+import { recordMovement } from "@/lib/inventoryLedger";
 
 export const dynamic = "force-dynamic";
 
@@ -132,9 +133,26 @@ export async function PATCH(
     if (body.imageUrl !== undefined) data.imageUrl = body.imageUrl || null;
     if (body.thumbnailUrl !== undefined) data.thumbnailUrl = body.thumbnailUrl || null;
 
-    const product = await prisma.product.update({
-      where: { id: params.id },
-      data,
+    const quantityDelta =
+      body.quantity !== undefined ? data.quantity - Number(existingProduct.quantity) : 0;
+
+    const product = await prisma.$transaction(async (tx) => {
+      const updated = await tx.product.update({
+        where: { id: params.id },
+        data,
+      });
+      if (quantityDelta !== 0) {
+        await recordMovement(tx, {
+          businessId: existingProduct.businessId,
+          type: "ADJUSTMENT",
+          quantityDelta,
+          unitCost: String(existingProduct.buyingPrice ?? 0),
+          reference: `product-edit:${updated.id}`,
+          productId: updated.id,
+          notes: "Quantity edited on product",
+        });
+      }
+      return updated;
     });
 
     return NextResponse.json(product);

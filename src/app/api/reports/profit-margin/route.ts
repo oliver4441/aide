@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { prisma } from "@/lib/prisma";
-import { profitMargin } from "@/lib/inventoryLedger.mjs";
+import { profitMargin } from "@/lib/inventoryLedgerCore.mjs";
 
 export const dynamic = "force-dynamic";
 
