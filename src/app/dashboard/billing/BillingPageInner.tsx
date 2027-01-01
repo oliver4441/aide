@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageHeader from "@/components/dashboard/PageHeader";
 import UiButton from "@/components/ui/UiButton";
 import UiLoader from "@/components/ui/UiLoader";
+import Link from "next/link";
 
 type Interval = "MONTHLY" | "YEARLY";
 
@@ -105,6 +106,65 @@ function humanize(status: string) {
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(" ");
 }
+
+// Human labels for plan entitlements shown on plan cards (mirrors
+// ENTITLEMENT_LABELS in platformPlans.mjs; kept local so this client
+// component does not grow a server-import dependency).
+const ENTITLEMENT_LABELS_BILLING: Record<string, string> = {
+  api_access: "API access & webhooks (integrations)",
+  bank_reconciliation: "Bank statement import & reconciliation",
+  tax_reports: "Tax (VAT) & compliance reports",
+  payroll_time_tracking: "Payroll time tracking & register",
+};
+
+// The four QuickBooks-comparable capability groups, presented honestly:
+// each names what Aide actually does today and which plan entitlement
+// unlocks it. Availability text is derived live from the plans payload.
+const CAPABILITIES: {
+  key: string;
+  title: string;
+  entitlement: string;
+  href: string;
+  cta: string;
+  blurb: string;
+}[] = [
+  {
+    key: "bank",
+    title: "Bank feeds & reconciliation",
+    entitlement: "bank_reconciliation",
+    href: "/dashboard/financials",
+    cta: "Open bank reconciliation",
+    blurb:
+      "Import your bank or M-Pesa statement CSV, spot duplicates, verify the running balance and auto-categorise salary, KRA, utilities and charges. Credits then match to your recorded sales by exact amount. Kenyan banks don't offer live feeds to small-business tools, so CSV import is the supported path — nothing posts to your ledger automatically.",
+  },
+  {
+    key: "tax",
+    title: "Tax & compliance reporting",
+    entitlement: "tax_reports",
+    href: "/dashboard/financials",
+    cta: "Open VAT & tax",
+    blurb:
+      "A period VAT summary (output VAT, input VAT and the net amount payable to KRA) from your general ledger, alongside audit-ready Profit & Loss, Balance Sheet, Cash Flow and Trial Balance statements you can export.",
+  },
+  {
+    key: "integrations",
+    title: "Third-party integrations",
+    entitlement: "api_access",
+    href: "/dashboard/settings/integrations",
+    cta: "Manage API keys & webhooks",
+    blurb:
+      "Scoped API keys and signed webhooks connect Aide to your CRM, e-commerce store or your own systems — sales, payments, stock and imports flow automatically instead of being typed twice. Aide has no native app marketplace; partners build on these keys.",
+  },
+  {
+    key: "payroll",
+    title: "Payroll time tracking & permissions",
+    entitlement: "payroll_time_tracking",
+    href: "/dashboard/shifts",
+    cta: "See the payroll register",
+    blurb:
+      "Every cashier shift becomes hours, sales handled, refunds and tips in a payroll-ready register you can export to your accountant. Salary rates, PAYE/NSSF/SHA and payslips stay in your payroll process. Team role templates scope what each person can see and do.",
+  },
+];
 
 export default function BillingPageInner() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -500,6 +560,48 @@ export default function BillingPageInner() {
           </>
         )}
       </section>
+
+      {/* Capability groups — what each plan unlocks (entitlement-driven) */}
+      <section aria-labelledby="billing-capabilities">
+        <h2 id="billing-capabilities" className="np-kicker mb-1">What your plan unlocks</h2>
+        <p className="text-sm text-secondary mb-4">
+          Bank reconciliation, tax reporting, integrations and payroll time tracking
+          sit behind plan entitlements. Badges below reflect your current plan.
+        </p>
+        <div className="grid gap-4 md:grid-cols-2">
+          {CAPABILITIES.map((cap) => {
+            const onCurrentPlan = currentPlan?.entitlements?.[cap.entitlement] === true;
+            const includedIn = plans
+              .filter((p) => !p.free && p.entitlements?.[cap.entitlement] === true)
+              .map((p) => p.name);
+            return (
+              <article key={cap.key} className="border border-rule bg-surface p-5 flex flex-col">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-base font-black text-ink">{cap.title}</h3>
+                  {onCurrentPlan ? (
+                    <span className="rounded-full border border-accent/40 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent shrink-0">
+                      On your plan
+                    </span>
+                  ) : (
+                    <span className="rounded-full border border-rule px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted shrink-0">
+                      Upgrade
+                    </span>
+                  )}
+                </div>
+                <p className="mt-2 text-sm text-secondary flex-1">{cap.blurb}</p>
+                <div className="mt-4 flex items-center justify-between gap-3 flex-wrap">
+                  <span className="text-xs text-muted">
+                    {includedIn.length > 0 ? `Included in: ${includedIn.join(", ")}` : "See plan details above"}
+                  </span>
+                  <Link href={cap.href} className="text-sm font-black text-ink underline hover:text-accent">
+                    {cap.cta} →
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }
@@ -515,9 +617,9 @@ function PlanFeatures({ plan }: { plan: Plan }) {
     }
     const ent = plan.entitlements || {};
     for (const [k, v] of Object.entries(ent)) {
-      if (v === true) out.push(humanize(k));
+      if (v === true) out.push(ENTITLEMENT_LABELS_BILLING[k] || humanize(k));
     }
-    return out.slice(0, 6);
+    return out.slice(0, 8);
   }, [plan]);
 
   if (lines.length === 0) return <p className="text-xs text-muted">Core POS, inventory and reports.</p>;

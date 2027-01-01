@@ -935,6 +935,18 @@ export default function SettingsPage() {
         </div>
       </div>
 
+      {/* Integrations: API keys & webhooks */}
+      <div className="dash-page-panel">
+        <h2 className="font-display text-lg font-black text-ink mb-4">Integrations &amp; API</h2>
+        <p className="font-display text-sm text-secondary mb-4">
+          Connect Aide to your CRM, e-commerce store or your own systems with scoped
+          API keys and signed webhooks — one source of truth, no double data entry.
+        </p>
+        <Link href="/dashboard/settings/integrations" className="np-btn np-btn--accent">
+          Open Integrations &amp; API
+        </Link>
+      </div>
+
       {/* AIDE-UX-08: Sync health & recovery */}
       <div className="dash-page-panel">
         <h2 className="font-display text-lg font-black text-ink mb-4">Sync Health</h2>

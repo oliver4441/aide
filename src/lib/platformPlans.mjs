@@ -31,7 +31,10 @@ export const ENTITLEMENT_LABELS = {
   offline_mode: "Offline-first mode",
   priority_support: "Priority support",
   data_import: "Bulk data import",
-  api_access: "API access",
+  api_access: "API access & webhooks (integrations)",
+  bank_reconciliation: "Bank statement import & reconciliation",
+  tax_reports: "Tax (VAT) & compliance reports",
+  payroll_time_tracking: "Payroll time tracking & register",
 };
 
 export const LIMIT_LABELS = {
