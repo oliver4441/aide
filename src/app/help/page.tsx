@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SITE_URL, SUPPORT_EMAIL } from "@/lib/site";
+import { SITE_URL, SUPPORT_EMAIL, HELP_CENTRE_URL, HELP_CENTRE_HOST } from "@/lib/site";
 import FAQSection from "@/components/help/FAQSection";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import ContactSection from "@/components/help/ContactSection";
@@ -8,17 +8,18 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Help Center",
   description:
-    "How to run your business on Aide: set up categories and products, sell at the POS, print receipts, work offline, install the app, and get notified about sales and low stock.",
+    "How to run your business on Aide: set up categories and products, sell at the POS, print receipts, work offline, install the app, get notified about sales and low stock, pay for your plan with M-Pesa, and check service status.",
   openGraph: {
     title: "Aide Help Center",
     description:
-      "Set up categories and products, sell at the POS, print receipts, work offline, and install the app.",
+      "Set up categories and products, sell at the POS, print receipts, work offline, install the app, pay for your plan with M-Pesa, and check service status.",
     images: [{ url: "/og-help.jpg", width: 1200, height: 630, alt: "Aide Help Center" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Aide Help Center",
-    description: "Set up categories and products, sell at the POS, print receipts, work offline, and install the app.",
+    description:
+      "Set up categories and products, sell at the POS, print receipts, work offline, install the app, pay for your plan with M-Pesa, and check service status.",
     images: ["/og-help.jpg"],
   },
   alternates: {
@@ -96,6 +97,7 @@ export default function HelpPage() {
           {[
             { label: "Getting Started", href: "#getting-started" },
             { label: "Run Your Business", href: "#run-guide" },
+            { label: "Plans & Status", href: "#plans-status" },
             { label: "FAQ", href: "#faq" },
             { label: "Contact", href: "#contact" },
           ].map((tab) => (
@@ -199,6 +201,75 @@ export default function HelpPage() {
           </div>
         </section>
 
+        <section id="plans-status" className="mb-16 scroll-mt-32">
+          <h2 className="font-display text-2xl md:text-3xl font-black text-ink mb-6">
+            Billing, Status &amp; the Latest Updates
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[
+              {
+                title: "Pay for Aide with M-Pesa",
+                desc: "Dashboard → Billing: choose a plan, enter your M-Pesa number, approve the STK Push prompt with your PIN, and your plan activates once Safaricom confirms. Renewals, invoices and payment receipts live on the same page.",
+                linkHref: "/dashboard/billing",
+                linkLabel: "Open Billing",
+                icon: (
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <rect x="2" y="5" width="20" height="14" />
+                    <path strokeLinecap="square" d="M2 10h20" />
+                  </svg>
+                ),
+              },
+              {
+                title: "Check Aide's service status",
+                desc: "Our public status page needs no sign-in. It shows the overall state of Aide, any published incidents and scheduled maintenance — so you can tell a platform problem apart from one on your device.",
+                linkHref: "/status",
+                linkLabel: "View service status",
+                icon: (
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 12h4l3 8 4-16 3 8h4" />
+                  </svg>
+                ),
+              },
+              {
+                title: "Sync health & recovery",
+                desc: "If a sale hasn't synced yet, Settings → Sync health shows what is still waiting to upload from this device, anything that needs attention, and when the last sync ran. Tap 'Sync now' to push straight away.",
+                linkHref: "/dashboard/settings/sync-health",
+                linkLabel: "Open sync health",
+                icon: (
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" />
+                  </svg>
+                ),
+              },
+              {
+                title: "Apps for every device",
+                desc: "Install Aide as a PWA in your browser, download the verified Android APK, or get the desktop build for Windows, macOS and Linux — releases, SHA-256 checksums and the changelog in one place.",
+                linkHref: "/downloads",
+                linkLabel: "Get the app",
+                icon: (
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                  </svg>
+                ),
+              },
+            ].map((item) => (
+              <div key={item.title} className="bg-ground border border-rule p-5 flex flex-col">
+                <div className="w-9 h-9 bg-accent/20 flex items-center justify-center text-accent mb-3">
+                  {item.icon}
+                </div>
+                <h3 className="text-ink font-semibold text-sm mb-1">{item.title}</h3>
+                <p className="text-secondary text-xs leading-relaxed flex-1">{item.desc}</p>
+                <Link
+                  href={item.linkHref}
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-accent hover:text-ink"
+                >
+                  {item.linkLabel} <span aria-hidden="true">&rarr;</span>
+                </Link>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <div id="faq" className="mb-16 scroll-mt-32">
           <FAQSection />
         </div>
@@ -218,6 +289,7 @@ export default function HelpPage() {
               { label: "Privacy Policy", href: "/privacy" },
               { label: "Terms of Service", href: "/terms" },
               { label: "Visit Omix Digital Solutions", href: "https://omixsystems.store" },
+              { label: `Need more help? ${HELP_CENTRE_HOST}`, href: HELP_CENTRE_URL },
               { label: `Email ${SUPPORT_EMAIL}`, href: `mailto:${SUPPORT_EMAIL}` },
             ].map((link) => (
               <a

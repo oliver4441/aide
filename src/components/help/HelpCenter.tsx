@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { FAQS } from "@/lib/faqs";
-import { SUPPORT_EMAIL } from "@/lib/site";
+import { SUPPORT_EMAIL, HELP_CENTRE_URL, HELP_CENTRE_HOST } from "@/lib/site";
 
 interface HelpCenterProps {
   open: boolean;
@@ -95,6 +95,7 @@ export default function HelpCenter({ open, onClose }: HelpCenterProps) {
               { label: "Inventory", href: "/dashboard/inventory" },
               { label: "Sales", href: "/dashboard/sales" },
               { label: "Reports", href: "/dashboard/reports" },
+              { label: "Billing", href: "/dashboard/billing" },
               { label: "Settings", href: "/dashboard/settings" },
             ].map((nav) => (
               <Link
@@ -180,6 +181,17 @@ export default function HelpCenter({ open, onClose }: HelpCenterProps) {
               </a>
             </div>
             <p className="mt-2 text-[11px] text-secondary">{SUPPORT_EMAIL}</p>
+            <p className="mt-3 border-t border-rule pt-3 text-[11px] text-secondary">
+              Need more help somewhere else?{" "}
+              <a
+                href={HELP_CENTRE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-black text-ink hover:underline"
+              >
+                Visit the main Omix help centre ({HELP_CENTRE_HOST}) →
+              </a>
+            </p>
           </div>
 
           {/* FAQ Items — ruled disclosures */}

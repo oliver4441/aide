@@ -12,6 +12,10 @@ export const SITE_URL = "https://aide.omixsystems.store";
 export const COMPANY_NAME = "Omix Digital Solutions";
 export const COMPANY_URL = "https://omixsystems.store";
 
+/** Omix Digital Solutions' main help centre, covering all its products. */
+export const HELP_CENTRE_URL = "https://help.omixsystems.store";
+export const HELP_CENTRE_HOST = "help.omixsystems.store";
+
 /** Canonical support address. Matches the privacy policy and terms of service. */
 export const SUPPORT_EMAIL = "omixsystems@gmail.com";
 export const SUPPORT_PHONE = "+254 768 213 649";
