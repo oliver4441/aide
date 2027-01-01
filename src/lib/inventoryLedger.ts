@@ -63,7 +63,7 @@ export async function recordSaleMovements(tx: Tx, { businessId, saleId, items }:
 }
 
 /** Append an ADJUSTMENT movement for a stock adjustment line. */
-export async function recordAdjustmentMovement(tx: Tx, input: MovementInput & { adjustmentId: string }) {
+export async function recordAdjustmentMovement(tx: Tx, input: Omit<MovementInput, "type"> & { adjustmentId: string }) {
   return recordMovement(tx, {
     businessId: input.businessId,
     type: "ADJUSTMENT",
