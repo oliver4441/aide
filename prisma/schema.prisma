@@ -793,6 +793,9 @@ model Invoice {
   amountPaid    Decimal           @default(0) @db.Decimal(19, 4)
   balanceDue    Decimal           @db.Decimal(19, 4)
   notes         String?
+  /// eTIMS (KRA) reference assigned when the invoice was submitted to eTIMS.
+  /// When present, delivered copies must carry the same reference and totals.
+  etimsReference String?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 
@@ -805,6 +808,7 @@ model Invoice {
   lines         InvoiceLine[]
   payments      PaymentAllocation[]
   depositApplications DepositApplication[]
+  deliveries    InvoiceDelivery[]
 
   @@unique([businessId, invoiceNumber])
   @@index([businessId])
@@ -884,6 +888,90 @@ enum InvoiceStatus {
   OVERDUE
   CANCELLED
   WRITTEN_OFF
+}
+
+/// Outbound channel used to deliver an invoice to a customer.
+enum DeliveryChannel {
+  EMAIL
+  SMS
+}
+
+/// Lifecycle state of a single delivery attempt. QUEUED is the offline-safe
+/// state: a send is never marked SENT/DELIVERED until the provider accepts it.
+enum DeliveryStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  SUPPRESSED
+}
+
+/// One attempt to deliver an invoice to a customer over email or SMS.
+/// A resend creates a new row; the attempt log is append-only. Manual status
+/// overrides (e.g. marking a failed send delivered) require an audit reason.
+model InvoiceDelivery {
+  id            String           @id @default(cuid())
+  businessId    String
+  business      Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  invoiceId     String
+  invoice       Invoice          @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  customerId    String
+  customer      Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  channel       DeliveryChannel
+  recipient     String           // email address or phone number
+  subject       String?          // email subject / SMS preview line
+  body          String           // rendered message body
+  status        DeliveryStatus   @default(QUEUED)
+
+  /// Provider message IDs (email Message-ID, SMS provider id) for traceability.
+  providerMessageId String?
+  /// Provider-reported delivery/open events, when the provider reports them.
+  providerEvent     String?
+
+  attempt       Int              @default(1)
+  /// Idempotency key so a retried send never produces a duplicate attempt.
+  idempotencyKey String          @unique
+
+  queuedAt      DateTime         @default(now())
+  sentAt        DateTime?
+  deliveredAt   DateTime?
+  failedAt      DateTime?
+  lastError     String?
+
+  /// Set only by a manual status override; requires overrideReason.
+  overridden    Boolean          @default(false)
+  overrideReason String?
+
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([businessId, invoiceId])
+  @@index([businessId, customerId])
+  @@index([status])
+  @@index([queuedAt])
+}
+
+/// A configurable reminder schedule for unpaid invoices, relative to due date.
+/// Quiet hours, opt-out and per-business caps are enforced at send time.
+model ReminderSchedule {
+  id            String   @id @default(cuid())
+  businessId    String
+  business      Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  /// Offset in days relative to the due date, e.g. -3 (D-3), 1 (D+1), 7 (D+7).
+  offsetDays    Int
+  channel       DeliveryChannel
+  enabled       Boolean  @default(true)
+  /// Optional local-time window (HH:MM, inclusive) during which reminders pause.
+  quietStart    String?  // e.g. "22:00"
+  quietEnd      String?  // e.g. "06:00"
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([businessId, offsetDays, channel])
+  @@index([businessId])
 }
 
 // =====================================================================// AIDE-09: Suppliers & Accounts Payable
@@ -1146,6 +1234,9 @@ enum Permission {
   CUSTOMER_READ
   CUSTOMER_UPDATE
   CUSTOMER_DELETE
+  // Invoice delivery (AIDE-AR-01): send invoices and read delivery logs
+  INVOICE_SEND
+  INVOICE_DELIVERY_READ
   // Suppliers
   SUPPLIER_CREATE
   SUPPLIER_READ
