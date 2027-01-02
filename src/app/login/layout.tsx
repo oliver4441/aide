@@ -13,7 +13,7 @@ import { SITE_URL } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Sign in",
   description:
-    "Sign in to your Aide business account to manage sales, inventory, receipts and reports. Email and password sign-in.",
+    "Sign in to your Aide business workspace — sales, inventory, accounting, customers and reports in one connected platform. Email and password sign-in.",
   robots: { index: false, follow: true },
   alternates: {
     canonical: `${SITE_URL}/login`,
