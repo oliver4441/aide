@@ -84,9 +84,10 @@ to the device first and synced to the server afterwards. If the network drops
 mid-sale, nothing is lost — keep selling, and everything syncs safely when you
 reconnect.
 
-Use the **Sync now** button to push pending changes immediately. The button
-shows how many changes are queued, and it drives both data sync and notification
-sync. See [How Aide stores your data](/docs/concepts/offline-first) for what
+Aide syncs in the background on its own: whenever you are online it uploads
+queued changes and pulls updates, and it does this again when your connection
+returns. Nothing to tap. Settings → Sync health shows how many changes are still
+waiting on this device. See [How Aide stores your data](/docs/concepts/offline-first) for what
 this means in practice.
 
 > **Using the Android APK?** The native Android app is **local-only** (stored

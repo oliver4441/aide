@@ -105,7 +105,7 @@ export const FAQS: Faq[] = [
     category: "Offline & sync",
     question: "What happens to a sale I made offline?",
     answer:
-      "Nothing is lost. It is saved locally the moment you complete it, and it uploads the next time you have a connection. You can also tap 'Sync now' in the dashboard header to push immediately.",
+      "Nothing is lost. It is saved locally the moment you complete it, and it uploads automatically in the background the next time you have a connection — there is nothing to tap.",
   },
   {
     category: "Offline & sync",
@@ -117,7 +117,7 @@ export const FAQS: Faq[] = [
     category: "Offline & sync",
     question: "What do I do if a sale has not synced yet?",
     answer:
-      "Open Settings → Sync health. It shows what is still waiting to upload from this device, anything that needs your attention, and when the last sync ran — tap 'Sync now' there (or in the dashboard header) to push straight away. If this device's outbox is empty but another device still looks out of date, the delay is probably on the platform: check the service status page below.",
+      "Open Settings → Sync health. It shows what is still waiting to upload from this device, anything that needs your attention, and when the last sync ran — it syncs in the background on its own while you are online. If this device's outbox is empty but another device still looks out of date, the delay is probably on the platform: check the service status page below.",
   },
 
   // ---------------------------------------------------------------- plans & billing

@@ -142,7 +142,7 @@ All data routes call `requireBusiness(requestedBusinessId?)`:
 | `notificationPrefs` | `key` | — |
 
 ### Sync Engine (`src/lib/sync.ts`)
-- **Auto-sync interval**: 30 seconds when online
+- **Auto-sync interval**: 30 seconds when online, plus immediate sync on reconnect, focus/visibility, service-worker wake (Background Sync) and a short debounce after local writes; no manual "Sync now" control
 - **Outbox pattern**: Mutations enqueued in `syncQueue` with `deviceId`, retried with exponential backoff (1hr threshold, max 5 attempts)
 - **Push**: POST `/api/sync` with mutations array; server resolves conflicts via `resolveConflict()`; batch deletes queue items on success
 - **Pull**: GET `/api/sync?since=<timestamp>&businessId=<id>`; bulk-upserts into Dexie; updates `aide_last_sync` in localStorage

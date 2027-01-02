@@ -44,12 +44,19 @@ await db.syncQueue.add({
 
 ## When sync runs
 
-The app syncs on three triggers, none of which you have to manage:
+The app syncs in the background on its own. There is no sync button to press:
 
 - **Every 30 seconds** while the app is open and the device is online.
 - **Immediately when connectivity returns.** The engine listens for the browser's
-  `online` event and pushes right away.
-- **On manual request** from the sync indicator in the app.
+  `online` event and pushes right away. Where the browser supports Background Sync,
+  the service worker also wakes an open Aide window when the network comes back.
+- **When you return to the app**, the engine re-checks connectivity on focus or
+  when the tab becomes visible, so a sleeping laptop or phone catches up quickly.
+- **After each local change**, a short debounce (about a quarter of a second) pushes
+  the new sale or edit without waiting for the next 30-second tick.
+
+If something is still waiting, Settings → Sync health shows what is queued and
+whether anything needs your attention.
 
 While offline, the app shows an explicit offline indicator. Nothing is silently
 dropped — items stay in the outbox until the server confirms them.

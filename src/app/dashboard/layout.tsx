@@ -7,13 +7,14 @@ import OnboardingFlow from "@/components/onboarding/OnboardingFlow";
 import ReviewPrompt from "@/components/reviews/ReviewPrompt";
 import InstallPrompt from "@/components/pwa/InstallPrompt";
 import UpdatePrompt from "@/components/pwa/UpdatePrompt";
-import SyncNowButton from "@/components/pwa/SyncNowButton";
+import BackgroundSync from "@/components/pwa/BackgroundSync";
 import NotificationPermissionPrompt from "@/components/notifications/NotificationPermissionPrompt";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-transparent">
       <DashboardInit />
+      <BackgroundSync />
       <OnboardingFlow />
       <BusinessGate />
       <Sidebar />
@@ -22,7 +23,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <ReviewPrompt />
       <InstallPrompt />
       <UpdatePrompt />
-      <SyncNowButton />
       <NotificationPermissionPrompt />
     </div>
   );

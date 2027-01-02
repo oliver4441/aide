@@ -49,7 +49,10 @@ class SyncEngine {
   private isSyncing: boolean = false;
   private pendingCount: number = 0;
   private listeners: Set<() => void> = new Set();
+  private autoSyncStarted: boolean = false;
   private syncInterval: ReturnType<typeof setInterval> | null = null;
+  private syncDebounce: ReturnType<typeof setTimeout> | null = null;
+  private syncCycleActive: boolean = false;
   private lastSuccessAt: string | null = null;
   private lastError: { category: string; message: string; ref: string; at: string } | null = null;
 
@@ -57,6 +60,11 @@ class SyncEngine {
     if (typeof window !== 'undefined') {
       window.addEventListener('online', this.handleOnline);
       window.addEventListener('offline', this.handleOffline);
+      window.addEventListener('focus', this.handleWake);
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('message', this.handleSwMessage);
+      }
       void this.refreshPending();
     }
   }
@@ -64,14 +72,62 @@ class SyncEngine {
   private handleOnline = () => {
     this.isOnline = true;
     this.notifyListeners();
-    this.sync();
     void this.backfill();
+    this.scheduleSync();
   };
 
   private handleOffline = () => {
     this.isOnline = false;
+    this.clearScheduledSync();
     this.notifyListeners();
+    // Ask the browser to wake the app when connectivity returns.
+    this.registerBackgroundSync();
   };
+
+  private handleWake = () => {
+    this.reconcileConnectivity();
+  };
+
+  private handleVisibilityChange = () => {
+    if (document.visibilityState === 'visible') this.reconcileConnectivity();
+  };
+
+  private handleSwMessage = (event: MessageEvent) => {
+    if (event.data && event.data.type === 'AIDE_SYNC_WAKE') {
+      this.reconcileConnectivity();
+    }
+  };
+
+  /**
+   * Sleep/wake and captive-portal recoveries do not always emit `online`.
+   * Re-check connectivity on focus/visibility and run a background cycle
+   * whenever the network is available.
+   */
+  private reconcileConnectivity() {
+    const online = navigator.onLine;
+    if (online !== this.isOnline) {
+      this.isOnline = online;
+      this.notifyListeners();
+    }
+    if (online) {
+      this.scheduleSync();
+    } else {
+      this.clearScheduledSync();
+    }
+  }
+
+  /** Best-effort Background Sync API: the service worker wakes open clients when the network returns. */
+  private registerBackgroundSync() {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    void navigator.serviceWorker.ready
+      .then((reg) => {
+        const bg = (reg as ServiceWorkerRegistration & {
+          sync?: { register: (tag: string) => Promise<void> };
+        }).sync;
+        return bg?.register('aide-sync');
+      })
+      .catch(() => {});
+  }
 
   private backfill = async (): Promise<void> => {
     try {
@@ -141,11 +197,18 @@ class SyncEngine {
 
   startAutoSync(intervalMs: number = 30000) {
     if (this.syncInterval) clearInterval(this.syncInterval);
+    this.autoSyncStarted = true;
+    this.isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    this.notifyListeners();
+
     this.syncInterval = setInterval(() => {
-      if (this.isOnline && !this.isSyncing) {
-        this.sync();
-      }
+      if (this.isOnline) void this.sync();
     }, intervalMs);
+
+    // Reconcile immediately on dashboard entry instead of waiting for the
+    // first interval tick, then let the browser wake us on reconnects too.
+    this.scheduleSync();
+    this.registerBackgroundSync();
   }
 
   stopAutoSync() {
@@ -153,6 +216,29 @@ class SyncEngine {
       clearInterval(this.syncInterval);
       this.syncInterval = null;
     }
+    this.clearScheduledSync();
+    this.autoSyncStarted = false;
+  }
+
+  private clearScheduledSync() {
+    if (this.syncDebounce) {
+      clearTimeout(this.syncDebounce);
+      this.syncDebounce = null;
+    }
+  }
+
+  /** Coalesce bursts of local writes / connectivity events into one cycle. */
+  private scheduleSync(delayMs: number = 0) {
+    if (!this.autoSyncStarted) return;
+    if (!this.isOnline) {
+      this.registerBackgroundSync();
+      return;
+    }
+    this.clearScheduledSync();
+    this.syncDebounce = setTimeout(() => {
+      this.syncDebounce = null;
+      void this.sync();
+    }, delayMs);
   }
 
   async enqueue(table: string, action: 'create' | 'update' | 'delete', recordId: string, data: any) {
@@ -177,6 +263,9 @@ class SyncEngine {
     }
 
     await this.refreshPending();
+    // Background auto-sync: push new local writes as soon as a connection is
+    // available, without waiting for the interval tick or a user action.
+    this.scheduleSync(250);
   }
 
   async push(): Promise<{ synced: number; conflicts: any[] }> {
@@ -272,6 +361,7 @@ class SyncEngine {
     } catch (err) {
       console.error('Push failed:', err);
       this.recordSyncError(err, 'push');
+      this.registerBackgroundSync();
       const classified = classifyError(err);
       const now = new Date().toISOString();
       const changes = attemptedMutations
@@ -455,15 +545,27 @@ class SyncEngine {
   }
 
   async sync() {
-    const pushed = await this.push();
-    const pulled = await this.pull();
-    return { pushed: pushed.synced, pulled, conflicts: pushed.conflicts };
+    // One cycle at a time: overlapping timer, focus and online triggers coalesce.
+    if (this.syncCycleActive) return { pushed: 0, pulled: 0, conflicts: [] as any[] };
+    this.syncCycleActive = true;
+    try {
+      const pushed = await this.push();
+      const pulled = await this.pull();
+      return { pushed: pushed.synced, pulled, conflicts: pushed.conflicts };
+    } finally {
+      this.syncCycleActive = false;
+    }
   }
 
   destroy() {
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', this.handleOnline);
       window.removeEventListener('offline', this.handleOffline);
+      window.removeEventListener('focus', this.handleWake);
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', this.handleSwMessage);
+      }
     }
     this.stopAutoSync();
     this.listeners.clear();
