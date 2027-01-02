@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { hasPermission, Permission } from "@/lib/rbac";
 import { summarizeShifts } from "@/lib/payrollCore.mjs";
+import { nairobiMonthStart } from "@/lib/accounting/postingCore.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
     const toParam = searchParams.get("to");
     const from = fromParam
       ? new Date(fromParam)
-      : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+      : nairobiMonthStart(now);
     const to = toParam
       ? (/^\d{4}-\d{2}-\d{2}$/.test(toParam) ? new Date(`${toParam}T23:59:59.999Z`) : new Date(toParam))
       : now;

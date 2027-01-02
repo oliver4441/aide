@@ -247,6 +247,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
 
     if (route.decision === "REQUIRE_APPROVAL") {
       // A replayed request has already been approved, so post it now.
+    // Safe to trust: apiAuth verifies this header against NEXTAUTH_SECRET and rejects
+    // an invalid token before this line runs, so only a real approval replay sets it.
       const isApprovedReplay = Boolean(request.headers.get("x-aide-replay"));
       if (!isApprovedReplay) {
         await ensureClosedPeriodApprovalPolicies(businessId);

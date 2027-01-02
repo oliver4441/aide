@@ -497,7 +497,8 @@ export async function trialBalance(
     lines,
     totalDebit,
     totalCredit,
-    balanced: Math.abs(totalDebit - totalCredit) < 0.01,
+    // Compare in exact 4-dp units so float rounding cannot hide or invent an imbalance.
+    balanced: Math.round(totalDebit * 10000) === Math.round(totalCredit * 10000),
   };
 }
 

@@ -374,7 +374,13 @@
 | Receipt reversal / cancel with receipts | Closed in code | `reverse` route; cancel refused with receipts. Write-off has no GL effect (cash basis). |
 | Closed-period routing not wired | Closed in code | Receipts (`receivedOn`) and offline sync use `routeLedgerEvent`. |
 | Closed current period allowed approval path | Closed | Rejected before approval. Test added. |
-| Offline-sale approval hold | Open | Needs batch-replay design. Held sales fail with a named error. |
+| Offline-sale approval hold | Closed in code | A held sale returns `APPROVAL_PENDING:<id>` in `failed[]`, stays queued on the device, and replays once approved. Retries reuse the same approval. Rejection returns `APPROVAL_REJECTED:<id>` (terminal). Tests in `offline-sale-approval-hold.test.mjs`. Needs a DB run. |
 | Approval replay end to end | Unverified | Uses existing `executeApproval`. Needs a DB run. |
 | Cash-basis VAT treatment | Open | Tax adviser confirmation needed. |
 | Full spec features (credit notes, AP workflow, FIFO, CRM, FX, bank import, etc.) | Not built | Listed in `accounting-decisions.md` §8. |
+| Approval replay table missing `/api/sync` and `/api/invoices/[id]` | Closed in code | Both added to `replayHandler`. Before this, an approved held sale or back-dated receipt could not replay. |
+| Customer payment in a closed month | Closed in code | Refused with 422 before any write. No approval hold yet; that is a follow-up. |
+| Payroll default period used UTC | Closed in code | Now the Nairobi month start (`nairobiMonthStart`). |
+| Trial balance float tolerance | Closed in code | Exact comparison in 4-dp integer units. |
+| Credit limit not enforced on invoices | Open | `Customer.creditLimit` exists (default 0). Default must read as "no limit"; enforcement not built. |
+| Journal route posting shape mismatch | Open | `journal/route.ts` reads `debitAccountCode`/`creditAccountCode`; `postEntry` expects `account`/`side`. No app caller sends the first shape. Needs a reject-or-map fix. |
