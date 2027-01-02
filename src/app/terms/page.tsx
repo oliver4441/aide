@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowLeft } from "lucide-react";
 import { SITE_URL, COMPANY_NAME, COMPANY_URL, SUPPORT_EMAIL } from "@/lib/site";
-import LandingFooter from "@/components/landing/LandingFooter";
+import FallowFooter from "@/components/landing/FallowFooter";
+import "@/components/landing/fallow.css";
+import "../legal.css";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -26,9 +28,9 @@ const UPDATED = "28 November 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-10 border-t border-rule pt-8">
-      <h2 className="font-display text-xl font-bold tracking-tight text-ink">{title}</h2>
-      <div className="mt-3 space-y-3 font-reading text-[16px] leading-[1.7] text-secondary">
+    <section className="legal-section">
+      <h2 className="legal-h2">{title}</h2>
+      <div className="legal-body">
         {children}
       </div>
     </section>
@@ -37,44 +39,30 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-ground text-ink">
-      <header className="sticky top-0 z-40 border-b border-rule bg-ground/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-5 md:px-8">
-          <Link
-            href="/"
-            aria-label="Aide home"
-            className="font-display text-[22px] font-bold tracking-[-0.06em] text-ink no-underline hover:no-underline"
-          >
-            Aide<span className="text-accent">.</span>
+    <div className="legal">
+      <header className="legal-header">
+        <div className="legal-header-inner">
+          <Link href="/" aria-label="Aide home" className="legal-brand">
+            Aide<span>.</span>
           </Link>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/docs"
-              className="hidden rounded-full px-3.5 py-2 font-display text-[13px] text-secondary transition hover:text-ink sm:inline-flex"
-            >
+          <div className="legal-header-actions">
+            <Link href="/docs" className="legal-header-link legal-header-link--hide-sm">
               Docs
             </Link>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 rounded-full border border-rule px-4 py-2 font-display text-[13px] font-medium text-ink transition hover:border-ink/40"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
+            <Link href="/" className="legal-back">
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Back to home
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-5 py-12 md:px-8 md:py-16">
-        <p className="font-display text-xs font-semibold uppercase tracking-[0.12em] text-accent">
-          Legal
-        </p>
-        <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-ink md:text-4xl">
-          Terms of Service
-        </h1>
-        <p className="mt-2 text-sm text-muted">Last updated: {UPDATED}</p>
+      <main className="legal-main">
+        <p className="legal-kicker">Legal</p>
+        <h1 className="legal-title">Terms of Service</h1>
+        <p className="legal-updated">Last updated: {UPDATED}</p>
 
-        <p className="mt-5 font-reading text-[16px] leading-[1.7] text-secondary">
+        <p className="legal-intro">
           These Terms govern your use of Aide, the offline-first point-of-sale,
           inventory, and business accounting software provided by {COMPANY_NAME}{" "}
           (&quot;Aide&quot;, &quot;the Service&quot;). By creating an account or using
@@ -335,7 +323,7 @@ export default function TermsPage() {
         </div>
       </main>
 
-      <LandingFooter />
+      <FallowFooter />
     </div>
   );
 }
