@@ -6,7 +6,9 @@ import { notifyApprovers } from "./approvalNotifications";
 export type GateInput = {
   businessId: string;
   requesterId: string;
-  actionType: "STOCK_ADJUSTMENT" | "PURCHASE_ORDER" | "SUPPLIER_PAYMENT" | "REFUND" | "JOURNAL" | "PRICE_CHANGE" | "DISCOUNT" | "EXPENSE" | "PERIOD_CLOSE";
+  actionType: "STOCK_ADJUSTMENT" | "PURCHASE_ORDER" | "SUPPLIER_PAYMENT" | "REFUND" | "JOURNAL" | "PRICE_CHANGE" | "DISCOUNT" | "EXPENSE" | "PERIOD_CLOSE"
+    | "OFFLINE_SALE_CLOSED_PERIOD"
+    | "BACKDATED_INVOICE_CLOSED_PERIOD";
   resourceType: string;
   resourceId?: string | null;
   amount?: number | null;

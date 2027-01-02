@@ -179,6 +179,14 @@ model Business {
   // AIDE-UX-08 (#162): device inventory + sync telemetry
   syncDevices      SyncDevice[]
 
+  // Ledger cutover (see docs/architecture/accounting-decisions.md).
+  // NATIVE = Aide's built-in journal (default, unchanged behaviour).
+  // BIGCAPITAL = cash receipts are sent to Bigcapital through the outbox.
+  ledgerProvider   String   @default("NATIVE")
+  ledgerAccountMap Json?    // { cash, mobileMoney, revenue, vatPayable } -> Bigcapital account IDs
+  bigcapitalOrgId  String?  // Bigcapital organization ID for this business
+  ledgerEvents     LedgerOutboxEvent[]
+
   // AIDE-15: branch price books
   priceBooks PriceBook[]
   productBarcodes ProductBarcode[]
@@ -1342,6 +1350,8 @@ enum ApprovalActionType {
   DISCOUNT
   EXPENSE
   PERIOD_CLOSE
+  OFFLINE_SALE_CLOSED_PERIOD
+  BACKDATED_INVOICE_CLOSED_PERIOD
 }
 
 enum ApprovalStatus {
@@ -2344,3 +2354,45 @@ model PriceBookLine {
   @@index([productId])
   @@index([priceBookId])
 }
+
+enum LedgerEventStatus {
+  GATE_PENDING
+  PENDING
+  AWAITING_APPROVAL
+  PROCESSING
+  DELIVERED
+  REJECTED
+  DEAD_LETTER
+}
+
+/// Transactional outbox for ledger postings sent to an external ledger
+/// (Bigcapital). Written in the same transaction as the business record.
+model LedgerOutboxEvent {
+  id               String            @id @default(cuid())
+  businessId       String
+  business         Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  eventType        String            // e.g. "cash_receipt"
+  sourceType       String            // e.g. "sale", "invoice_payment"
+  sourceId         String
+  idempotencyKey   String            @unique
+  kind             String            // ONLINE | OFFLINE_SALE | BACKDATED_INVOICE
+  reasonCode       String?           // set when posted outside the original period
+  eventDate        DateTime          // when the business event happened
+  postDate         DateTime          // accounting date the ledger receives
+  amount           Decimal           @db.Decimal(19, 4)
+  approvalAction   ApprovalActionType?
+  approvalRequestId String?
+  payload          Json
+  status           LedgerEventStatus @default(GATE_PENDING)
+  retries          Int               @default(0)
+  nextAttemptAt    DateTime          @default(now())
+  lastError        String?
+  externalId       String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  processedAt      DateTime?
+
+  @@index([status, nextAttemptAt])
+  @@index([businessId, createdAt])
+}
+
