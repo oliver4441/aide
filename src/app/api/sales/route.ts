@@ -3,7 +3,7 @@ import { PaymentMethod } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { hasPermission, Permission } from "@/lib/rbac";
-import { postSale, seedChartOfAccounts } from "@/lib/accounting/post";
+import { AccountingPostingError, ensureCoreAccounts, postSale } from "@/lib/accounting/post";
 import { recordSaleMovements } from "@/lib/inventoryLedger";
 import { resolveRbacContext, assertPermission } from "@/lib/rbacGuard";
 import { resolveEmployeeScope, ACCESS_SCOPE } from "@/lib/rbacScope.mjs";
@@ -153,6 +153,10 @@ export async function POST(request: NextRequest) {
 
     const tax = taxMultiplier > 0 ? total - total / (1 + taxMultiplier) : 0;
 
+    // The sale and its journal entry commit or roll back together, so the
+    // core chart must exist before the transaction opens.
+    await ensureCoreAccounts(businessId);
+
     const sale = await prisma.$transaction(async (tx) => {
       // Resolve the open shift within the transaction so a concurrent close
       // cannot slot between lookup and insert.
@@ -203,30 +207,27 @@ export async function POST(request: NextRequest) {
       // same transaction so stock on hand stays explainable.
       await recordSaleMovements(tx, { businessId, saleId: created.id, items: normalizedItems });
 
+      // Post to the ledger in the same transaction. If posting fails the sale,
+      // stock movements and shift link roll back and the sale is not recorded.
+      await postSale({
+        businessId,
+        saleId: created.id,
+        total: created.total,
+        cost: created.cost,
+        tax: created.tax,
+        paymentMethod: created.paymentMethod,
+        date: created.createdAt,
+        tx,
+      });
+
       return created;
     });
 
-    const accountCount = await prisma.account.count({ where: { businessId } });
-    if (accountCount === 0) {
-      await seedChartOfAccounts(businessId);
-    }
-
-    try {
-      await postSale({
-        businessId,
-        saleId: sale.id,
-        total: Number(sale.total),
-        cost: Number(sale.cost),
-        tax: Number(sale.tax),
-        paymentMethod: sale.paymentMethod,
-        date: sale.createdAt,
-      });
-    } catch (postingErr) {
-      console.error(`[AIDE-06] Failed to post sale ${sale.id} to GL:`, postingErr);
-    }
-
     return NextResponse.json({ sale, shiftId, shiftNo }, { status: 201 });
   } catch (err) {
+    if (err instanceof AccountingPostingError) {
+      return NextResponse.json({ error: err.message }, { status: 422 });
+    }
     return toAuthError(err);
   }
 }

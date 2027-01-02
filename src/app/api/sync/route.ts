@@ -4,7 +4,9 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { resolveConflict, checkStockOversell } from "@/lib/conflicts";
-import { postSale, seedChartOfAccounts } from "@/lib/accounting/post";
+import { closedMonthsFor, ensureCoreAccounts, postSale } from "@/lib/accounting/post";
+import { routeLedgerEvent } from "@/lib/accounting/closedPeriodPolicy.mjs";
+import { loadClosedPeriodPolicy } from "@/lib/accounting/closedPeriodConfig";
 import { recordSaleMovements } from "@/lib/inventoryLedger";
 import { hasPermission, Permission } from "@/lib/rbac";
 import { selectPolicy } from "@/lib/approvalEngine.mjs";
@@ -478,7 +480,34 @@ async function handleSaleMutation(
     }
   }
 
-  const created = await prisma.$transaction(async (tx) => {
+  // Closed-period routing on the device's own sale time. Offline sales that fall
+  // in a closed period are posted to the current period with a reason code, held
+  // for approval, or rejected. A held or rejected sale is never persisted.
+  const now = new Date();
+  const rawEventAt = typeof saleData?.createdAt === "string" ? new Date(saleData.createdAt) : null;
+  const eventDate = rawEventAt && !Number.isNaN(rawEventAt.getTime()) && rawEventAt <= now ? rawEventAt : now;
+  const closedMonths = await closedMonthsFor(businessId);
+  const route = routeLedgerEvent({
+    kind: "OFFLINE_SALE",
+    eventDate,
+    now,
+    amountKes: total,
+    isPeriodClosed: (month: string) => closedMonths.has(month),
+    policy: await loadClosedPeriodPolicy(businessId),
+  });
+  if (route.decision === "REJECT") {
+    throw new Error(`Offline sale rejected: ${route.reason}`);
+  }
+  if (route.decision === "REQUIRE_APPROVAL") {
+    throw new Error(`Offline sale requires approval (${route.approvalAction}): ${route.reason}`);
+  }
+
+  // The sale and its journal entry commit together. A posting failure rolls
+  // the sale back and the mutation is reported as failed, so the outbox keeps
+  // it and retries instead of silently losing the ledger entry.
+  await ensureCoreAccounts(businessId);
+
+  await prisma.$transaction(async (tx) => {
     const sale = await tx.sale.create({
       data: {
         id: recordId,
@@ -573,27 +602,21 @@ async function handleSaleMutation(
       });
     }
 
-    return sale;
-  });
-
-  const accountCount = await prisma.account.count({ where: { businessId } });
-  if (accountCount === 0) {
-    await seedChartOfAccounts(businessId);
-  }
-
-  try {
     await postSale({
       businessId,
-      saleId: created.id,
-      total: Number(created.total),
-      cost: Number(created.cost),
-      tax: Number(created.tax),
-      paymentMethod: created.paymentMethod,
-      date: created.createdAt,
+      saleId: sale.id,
+      total: sale.total,
+      cost: sale.cost,
+      tax: sale.tax,
+      paymentMethod: sale.paymentMethod,
+      date: route.postDate,
+      eventDate: route.postDate.getTime() !== eventDate.getTime() ? eventDate : undefined,
+      reasonCode: route.reasonCode ?? undefined,
+      tx,
     });
-  } catch (postingErr) {
-    console.error(`[AIDE-06] Failed to post synced sale ${created.id} to GL:`, postingErr);
-  }
+
+    return sale;
+  });
 }
 
 export async function GET(request: NextRequest) {

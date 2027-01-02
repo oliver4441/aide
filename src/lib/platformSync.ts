@@ -11,6 +11,13 @@ import {
 import { Permission } from "./rbac";
 import { recordAudit } from "./audit";
 import { postEntry, postSale, seedChartOfAccounts } from "./accounting/post";
+import { CORE_ACCOUNT_CODES, postingKeys } from "./accounting/postingCore.mjs";
+import {
+  splitInvoiceReceipt,
+  buildInvoiceReceiptLines,
+  buildUnappliedReceiptLines,
+  invoiceReceiptKey,
+} from "./accounting/invoicePostingCore.mjs";
 import { recordSaleMovements } from "./inventoryLedger";
 import { resolveConflict } from "./conflicts";
 import { isAssignableShift } from "./shiftGuard";
@@ -904,6 +911,24 @@ async function applyPayment(tx: Tx, businessId: string, op: SyncEnvelope): Promi
     }
   }
 
+  // Load the invoice before any write: status guard, and the balance the
+  // receipt is split against. The same cash-basis rules as POST /api/invoices/[id]/pay.
+  const invoice = invoiceId
+    ? await tx.invoice.findUnique({
+        where: { id: invoiceId },
+        select: { id: true, businessId: true, invoiceNumber: true, total: true, tax: true, amountPaid: true, status: true },
+      })
+    : null;
+  if (invoice && (invoice.status === "PAID" || invoice.status === "CANCELLED" || invoice.status === "WRITTEN_OFF")) {
+    throw new Error("Cannot pay this invoice");
+  }
+
+  const accounts = await tx.account.findMany({
+    where: { businessId, code: { in: [...CORE_ACCOUNT_CODES] }, isActive: true },
+    select: { code: true },
+  });
+  const availableCodes = new Set(accounts.map((a) => a.code));
+
   const allocation = await tx.paymentAllocation.create({
     data: {
       id: op.entityId,
@@ -917,20 +942,54 @@ async function applyPayment(tx: Tx, businessId: string, op: SyncEnvelope): Promi
       invoiceId,
     },
   });
+
+  // Every receipt posts in this transaction. A posting failure (unbalanced, missing
+  // account, overpayment) rolls back the allocation, the balances, and the operation.
+  try {
+    const lines = invoice
+      ? buildInvoiceReceiptLines({
+          split: splitInvoiceReceipt({
+            total: invoice.total.toString(),
+            tax: invoice.tax.toString(),
+            priorPaid: invoice.amountPaid.toString(),
+            receipt: decimal(amount),
+          }),
+          paymentMethod,
+          availableCodes,
+        })
+      : buildUnappliedReceiptLines({ amount: decimal(amount), paymentMethod, availableCodes });
+    await postEntry({
+      businessId,
+      description: invoice ? `Invoice ${invoice.invoiceNumber} receipt` : "Customer receipt",
+      sourceType: invoice ? "invoice_payment" : "customer_receipt",
+      sourceId: allocation.id,
+      idempotencyKey: invoice ? invoiceReceiptKey(allocation.id) : postingKeys.customerReceipt(allocation.id),
+      postings: lines.map((l) => ({
+        account: l.account,
+        amount: l.amount,
+        side: l.side as "debit" | "credit",
+        description: l.description,
+      })),
+      date: allocation.paidAt,
+      tx,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new Error(`Receipt could not be posted: ${message}`);
+  }
+
   await tx.customer.update({ where: { id: customerId }, data: { balance: { decrement: decimal(amount) } } });
-  if (invoiceId) {
-    const invoice = await tx.invoice.findUnique({ where: { id: invoiceId }, select: { total: true, amountPaid: true } });
-    if (invoice) {
-      const newPaid = Number(invoice.amountPaid) + amount;
-      await tx.invoice.update({
-        where: { id: invoiceId },
-        data: {
-          amountPaid: decimal(newPaid),
-          balanceDue: decimal(Math.max(0, Number(invoice.total) - newPaid)),
-          status: newPaid >= Number(invoice.total) ? "PAID" : "PARTIALLY_PAID",
-        },
-      });
-    }
+  if (invoice) {
+    const newPaid = new Prisma.Decimal(invoice.amountPaid).add(decimal(amount));
+    const total = new Prisma.Decimal(invoice.total);
+    await tx.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        amountPaid: newPaid,
+        balanceDue: Prisma.Decimal.max(total.sub(newPaid), 0),
+        status: newPaid.gte(total) ? "PAID" : "PARTIALLY_PAID",
+      },
+    });
   }
   return { result: { id: allocation.id, amount: decimal(amount), posted: true } };
 }

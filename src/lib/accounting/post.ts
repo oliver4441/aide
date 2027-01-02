@@ -1,5 +1,25 @@
 import { Prisma, JournalStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import {
+  CORE_ACCOUNT_CODES,
+  assertBalanced,
+  buildSalePostingLines,
+  nairobiPeriod,
+  postingKeys,
+} from "./postingCore.mjs";
+
+/**
+ * Raised when a business transaction cannot be recorded in the ledger. Callers
+ * that post inside their own transaction let this propagate so the business
+ * record rolls back with it: a completed transaction never exists without its
+ * accounting entries.
+ */
+export class AccountingPostingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AccountingPostingError";
+  }
+}
 
 /**
  * AIDE-05: Central posting engine for double-entry accounting.
@@ -31,6 +51,15 @@ export interface PostEntryInput {
   postings: Posting[];
   date?: Date;
   tx?: Prisma.TransactionClient;
+  /**
+   * Unique key for this posting (e.g. "sale:<id>"). A replay with the same key
+   * returns the original entry instead of creating a duplicate.
+   */
+  idempotencyKey?: string;
+  /** Business date when it differs from the posting date (closed-period routing). */
+  eventDate?: Date;
+  /** Why the entry is outside its event period, e.g. OFFLINE_SALE_CLOSED_PERIOD. */
+  reasonCode?: string;
 }
 
 async function generateEntryNumber(
@@ -54,7 +83,7 @@ export async function postEntry(input: PostEntryInput): Promise<{
   entryId: string;
   entryNumber: string;
 }> {
-  const { businessId, description, sourceType, sourceId, postings, date, tx } = input;
+  const { businessId, description, sourceType, sourceId, postings, date, tx, idempotencyKey, eventDate, reasonCode } = input;
 
   if (postings.length === 0) {
     throw new Error("At least one posting is required");
@@ -63,14 +92,29 @@ export async function postEntry(input: PostEntryInput): Promise<{
   const entryDate = date || new Date();
 
   const run = async (db: Prisma.TransactionClient | typeof prisma) => {
-    // Reject posting into closed or locked accounting periods
+    // Serialise postings per business: entry numbers stay gap-free and unique,
+    // and idempotency checks cannot race. Released automatically at commit.
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${businessId}))`;
+
+    if (idempotencyKey) {
+      const existing = await db.journalEntry.findUnique({
+        where: { idempotencyKey },
+        select: { id: true, entryNumber: true, businessId: true },
+      });
+      if (existing) {
+        if (existing.businessId !== businessId) {
+          throw new Error("Posting idempotency key conflict");
+        }
+        return { entryId: existing.id, entryNumber: existing.entryNumber };
+      }
+    }
+
+    // Reject posting into closed or locked accounting periods. Periods are keyed
+    // on the Nairobi calendar, not UTC (see nairobiPeriod).
+    const { year, month } = nairobiPeriod(entryDate);
     const period = await db.accountingPeriod.findUnique({
       where: {
-        businessId_year_month: {
-          businessId,
-          year: entryDate.getUTCFullYear(),
-          month: entryDate.getUTCMonth() + 1,
-        },
+        businessId_year_month: { businessId, year, month },
       },
       select: { status: true, label: true },
     });
@@ -127,6 +171,8 @@ export async function postEntry(input: PostEntryInput): Promise<{
         `Unbalanced entry: debits ${totalDebit.toString()} !== credits ${totalCredit.toString()}`
       );
     }
+    // Independent exact-decimal check on the same postings.
+    assertBalanced(postings.map((p) => ({ account: p.account, side: p.side, amount: String(p.amount) })));
 
     const entryNumber = await generateEntryNumber(db, businessId);
 
@@ -137,7 +183,10 @@ export async function postEntry(input: PostEntryInput): Promise<{
         description,
         sourceType,
         sourceId,
+        idempotencyKey: idempotencyKey ?? null,
         date: entryDate,
+        eventDate: eventDate ?? null,
+        reasonCode: reasonCode ?? null,
         status: JournalStatus.POSTED,
         lines: {
           create: lines,
@@ -156,99 +205,79 @@ export async function postEntry(input: PostEntryInput): Promise<{
 }
 
 /**
- * Post a sale to the general ledger.
+ * Ensure the accounts that sale postings depend on exist. Seeds the standard
+ * chart when any are missing (this also covers older tenants whose chart
+ * predates a code). Safe to call on every sale.
+ */
+export async function ensureCoreAccounts(businessId: string): Promise<void> {
+  const found = await prisma.account.findMany({
+    where: { businessId, code: { in: [...CORE_ACCOUNT_CODES] } },
+    select: { code: true },
+  });
+  if (new Set(found.map((a) => a.code)).size < CORE_ACCOUNT_CODES.length) {
+    await seedChartOfAccounts(businessId);
+  }
+}
+
+/**
+ * Post a sale to the general ledger. Pass `tx` to post inside the caller's
+ * transaction so the sale and its journal entry commit or roll back together.
+ * Replays for the same sale are no-ops (idempotent on `sale:<saleId>`).
  */
 export async function postSale(input: {
   businessId: string;
   saleId: string;
-  total: number | Prisma.Decimal;
-  cost: number | Prisma.Decimal;
-  tax: number | Prisma.Decimal;
+  total: number | string | Prisma.Decimal;
+  cost: number | string | Prisma.Decimal;
+  tax: number | string | Prisma.Decimal;
   paymentMethod: string;
   date?: Date;
+  eventDate?: Date;
+  reasonCode?: string;
   tx?: Prisma.TransactionClient;
 }): Promise<{ entryId: string; entryNumber: string }> {
-  const total = new Prisma.Decimal(input.total);
-  const cost = new Prisma.Decimal(input.cost);
-  const tax = new Prisma.Decimal(input.tax);
   const db = input.tx ?? prisma;
 
-  const accounts = await db.account.findMany({
-    where: {
+  try {
+    const accounts = await db.account.findMany({
+      where: {
+        businessId: input.businessId,
+        code: { in: [...CORE_ACCOUNT_CODES] },
+        isActive: true,
+      },
+      select: { code: true },
+    });
+    const availableCodes = new Set(accounts.map((a) => a.code));
+
+    const lines = buildSalePostingLines({
+      total: String(input.total),
+      cost: String(input.cost),
+      tax: String(input.tax),
+      paymentMethod: input.paymentMethod,
+      availableCodes,
+    });
+
+    return await postEntry({
       businessId: input.businessId,
-      code: { in: ["1000", "1010", "1100", "2010", "4001", "5001"] },
-      isActive: true,
-    },
-  });
-
-  const accountByCode = new Map(accounts.map((a) => [a.code, a]));
-
-  const paymentAccountMap: Record<string, string> = {
-    CASH: "1000",
-    MOBILE_MONEY: "1010",
-    CARD: "1000",
-    OTHER: "1000",
-  };
-  const preferredPaymentCode = paymentAccountMap[input.paymentMethod] || "1000";
-  const paymentAccountCode = accountByCode.has(preferredPaymentCode) ? preferredPaymentCode : "1000";
-
-  const postings: Posting[] = [];
-
-  if (total.gt(0)) {
-    postings.push({
-      account: paymentAccountCode,
-      amount: total,
-      side: "debit",
-      description: `Sale payment (${input.paymentMethod})`,
+      description: `Sale — ${input.saleId}`,
+      sourceType: "sale",
+      sourceId: input.saleId,
+      idempotencyKey: postingKeys.sale(input.saleId),
+      postings: lines.map((l) => ({
+        account: l.account,
+        amount: l.amount,
+        side: l.side as "debit" | "credit",
+        description: l.description,
+      })),
+      date: input.date,
+      eventDate: input.eventDate,
+      reasonCode: input.reasonCode,
+      tx: input.tx,
     });
-
-    const vatAccount = tax.gt(0) ? accountByCode.get("2010") : undefined;
-    const netRevenue = vatAccount ? total.sub(tax) : total;
-
-    if (netRevenue.gt(0)) {
-      postings.push({
-        account: "4001",
-        amount: netRevenue,
-        side: "credit",
-        description: "Sales revenue",
-      });
-    }
-
-    if (tax.gt(0) && vatAccount) {
-      postings.push({
-        account: "2010",
-        amount: tax,
-        side: "credit",
-        description: "VAT liability",
-      });
-    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new AccountingPostingError(`Sale ${input.saleId} could not be posted: ${message}`);
   }
-
-  if (cost.gt(0)) {
-    postings.push({
-      account: "5001",
-      amount: cost,
-      side: "debit",
-      description: "Cost of goods sold",
-    });
-
-    postings.push({
-      account: "1100",
-      amount: cost,
-      side: "credit",
-      description: "Inventory reduction",
-    });
-  }
-
-  return postEntry({
-    businessId: input.businessId,
-    description: `Sale — ${input.saleId}`,
-    sourceType: "sale",
-    sourceId: input.saleId,
-    postings,
-    date: input.date,
-    tx: input.tx,
-  });
 }
 
 /**
@@ -258,7 +287,15 @@ export async function reverseEntry(entryId: string): Promise<{
   entryId: string;
   entryNumber: string;
 }> {
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction((tx) => reverseEntryInTx(tx, entryId));
+}
+
+/** Reverse inside the caller's transaction, so a reversal and its side effects commit together. */
+export async function reverseEntryInTx(
+  tx: Prisma.TransactionClient,
+  entryId: string
+): Promise<{ entryId: string; entryNumber: string }> {
+  {
     const original = await tx.journalEntry.findUnique({
       where: { id: entryId },
       include: { lines: { orderBy: { lineOrder: "asc" } } },
@@ -305,8 +342,9 @@ export async function reverseEntry(entryId: string): Promise<{
       sourceId: original.sourceId ?? undefined,
       postings: reversedPostings,
       tx,
+      idempotencyKey: postingKeys.reversal(original.id),
     });
-  });
+  }
 }
 
 /**
@@ -394,6 +432,7 @@ export async function seedChartOfAccounts(businessId: string): Promise<number> {
 
     { code: "2000", name: "Accounts Payable", type: "LIABILITY", subType: "ACCOUNTS_PAYABLE", isSystem: true, description: "Amounts owed to suppliers" },
     { code: "2010", name: "VAT Payable", type: "LIABILITY", subType: "CURRENT_LIABILITY", isSystem: true, description: "VAT owed to KRA" },
+    { code: "2200", name: "Customer Deposits", type: "LIABILITY", subType: "CURRENT_LIABILITY", isSystem: true, description: "Customer receipts not yet applied to an invoice" },
     { code: "2100", name: "Short-term Loan", type: "LIABILITY", subType: "CURRENT_LIABILITY", isSystem: true, description: "Loans due within 12 months" },
     { code: "2500", name: "Long-term Loan", type: "LIABILITY", subType: "LONG_TERM_LIABILITY", isSystem: true, description: "Loans due after 12 months" },
 
@@ -459,3 +498,19 @@ export async function seedChartOfAccounts(businessId: string): Promise<number> {
 
   return created;
 }
+
+/**
+ * Months (YYYY-MM, Nairobi calendar) that are not OPEN for this business. Used to
+ * decide routing before writing. Reads inside the caller's transaction when given.
+ */
+export async function closedMonthsFor(
+  businessId: string,
+  db: Prisma.TransactionClient | typeof prisma = prisma
+): Promise<Set<string>> {
+  const rows = await db.accountingPeriod.findMany({
+    where: { businessId, status: { not: "OPEN" } },
+    select: { year: true, month: true },
+  });
+  return new Set(rows.map((r) => `${r.year}-${String(r.month).padStart(2, "0")}`));
+}
+
