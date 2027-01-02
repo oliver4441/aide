@@ -25,9 +25,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"];
     priority: number;
   }[] = [
-    { path: "/", lastModified: "2026-10-01", changeFrequency: "weekly", priority: 1.0 },
-    { path: "/downloads", lastModified: "2026-10-01", changeFrequency: "weekly", priority: 0.9 },
-    { path: "/help", lastModified: "2026-10-01", changeFrequency: "monthly", priority: 0.8 },
+    { path: "/", lastModified: "2027-01-02", changeFrequency: "weekly", priority: 1.0 },
+    { path: "/downloads", lastModified: "2027-01-02", changeFrequency: "weekly", priority: 0.9 },
+    { path: "/changelog", lastModified: "2027-01-02", changeFrequency: "weekly", priority: 0.7 },
+    { path: "/help", lastModified: "2027-01-02", changeFrequency: "monthly", priority: 0.8 },
     { path: "/privacy", lastModified: "2026-09-30", changeFrequency: "yearly", priority: 0.4 },
     { path: "/terms", lastModified: "2026-09-30", changeFrequency: "yearly", priority: 0.4 },
   ];

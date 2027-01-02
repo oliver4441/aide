@@ -6,34 +6,34 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Aide — Offline-First POS, Inventory & Analytics for Kenyan Businesses",
+    default: "Aide — Business Management, Accounting and POS",
     template: "%s | Aide",
   },
   description:
-    "Aide is an offline-first POS, inventory and reporting app for salons, shops, restaurants and pharmacies. Sell on the POS, track stock, print receipts, and sync when online. Deployed in Kenya.",
+    "Aide brings sales, inventory, accounting, customers and reporting into one connected workspace. Run daily operations and understand your finances — online or offline.",
   metadataBase: new URL("https://aide.omixsystems.store"),
   openGraph: {
     type: "website",
     locale: "en_KE",
     url: "https://aide.omixsystems.store",
     siteName: "Aide — Business Management",
-    title: "Aide — Offline-First POS, Inventory & Analytics",
+    title: "Aide — Business Management, Accounting and POS",
     description:
-      "Offline-first POS, inventory & reporting for Kenyan businesses. Works without internet, prints receipts, syncs when online.",
+      "Sales, inventory, accounting, customers and reports in one connected workspace. Works offline, syncs when online.",
     images: [
       {
         url: "/og.jpg",
         width: 1200,
         height: 630,
-        alt: "Aide — Offline-First Business Management",
+        alt: "Aide — Business Management, Accounting and POS",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Aide — Offline-First POS, Inventory & Analytics",
+    title: "Aide — Business Management, Accounting and POS",
     description:
-      "Offline-first POS, inventory & reporting for Kenyan businesses. Works without internet, prints receipts, syncs when online.",
+      "Sales, inventory, accounting, customers and reports in one connected workspace. Works offline, syncs when online.",
     images: ["/og.jpg"],
   },
   icons: {
@@ -150,7 +150,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               name: "Aide",
               url: SITE_URL,
               description:
-                "Offline-first POS, inventory and reporting app for Kenyan businesses.",
+                "Connected business management platform for sales, inventory, accounting, customers and reporting — offline-first with cloud sync.",
               inLanguage: "en-KE",
               publisher: {
                 "@type": "Organization",
