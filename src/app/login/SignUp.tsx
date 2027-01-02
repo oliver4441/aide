@@ -108,9 +108,9 @@ export default function SignUp({ onModeChange }: SignUpProps) {
 
   return (
     <form onSubmit={handleSubmit} className="fl-auth-form">
-      {error ? (
+      {(error || captchaError) ? (
         <p className="fl-auth-error" role="alert">
-          {error}
+          {error || captchaError}
         </p>
       ) : null}
 
@@ -200,6 +200,7 @@ export default function SignUp({ onModeChange }: SignUpProps) {
 
       <TurnstileWidget
         action="signup"
+        theme="dark"
         onToken={(token) => {
           setCaptchaToken(token);
           if (token) setCaptchaError("");

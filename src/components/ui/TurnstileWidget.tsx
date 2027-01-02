@@ -7,6 +7,12 @@ interface TurnstileWidgetProps {
   onToken: (token: string | null) => void;
   /** Called with the Turnstile error code, or with no code on script load failure. */
   onError?: (code?: number) => void;
+  /**
+   * Cloudflare theme. Defaults to `auto` (follows `color-scheme`); the auth
+   * screens pass `dark` so the widget matches the Fallow dark treatment even
+   * if a browser resolves `auto` differently.
+   */
+  theme?: "light" | "dark" | "auto";
 }
 
 declare global {
@@ -46,6 +52,7 @@ export default function TurnstileWidget({
   action,
   onToken,
   onError,
+  theme = "auto",
   handleRef,
 }: TurnstileWidgetProps & { handleRef?: React.MutableRefObject<TurnstileHandle | null> }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -76,17 +83,17 @@ export default function TurnstileWidget({
       widgetIdRef.current = window.turnstile.render(hostRef.current, {
         sitekey: siteKey,
         action,
-        theme: "auto",
-          callback: emit,
-          "expired-callback": () => emit(null),
-          "error-callback": (code?: number) => {
-            emit(null);
-            onErrorRef.current?.(code);
-            // Returning true tells Turnstile we handled the error, so it does
-            // not log its own warning for every retry (console noise).
-            return true;
-          },
-        });
+        theme,
+        callback: emit,
+        "expired-callback": () => emit(null),
+        "error-callback": (code?: number) => {
+          emit(null);
+          onErrorRef.current?.(code);
+          // Returning true tells Turnstile we handled the error, so it does
+          // not log its own warning for every retry (console noise).
+          return true;
+        },
+      });
     };
 
     const onScriptError = () => onErrorRef.current?.();
@@ -113,7 +120,7 @@ export default function TurnstileWidget({
     document.head.appendChild(script);
 
     return cleanup;
-  }, [siteKey, action, emit]);
+  }, [siteKey, action, emit, theme]);
 
   useEffect(() => {
     if (!handleRef) return;
