@@ -85,7 +85,12 @@ export function routeLedgerEvent({ kind, eventDate, now, amountKes, isPeriodClos
   }
 
   const currentPostDate = now;
+  // A closed current period means nothing can land anywhere. Reject before any
+  // approval is requested, so an approval can never release into a locked period.
   const currentOpen = !isPeriodClosed(nairobiMonth(now));
+  if (!currentOpen) {
+    return { ...base, postDate: currentPostDate, decision: "REJECT", reason: "current period is closed" };
+  }
 
   if (kind === "OFFLINE_SALE") {
     const ageDays = dayDiff(now, eventDate);
@@ -96,9 +101,6 @@ export function routeLedgerEvent({ kind, eventDate, now, amountKes, isPeriodClos
         ? `offline sale is ${ageDays} days old (limit ${cfg.offlineSale.maxAutoPostAgeDays})`
         : `amount ${amount} exceeds offline threshold ${cfg.offlineSale.approvalThresholdKes}`;
       return { decision: "REQUIRE_APPROVAL", postDate: currentPostDate, reasonCode, approvalAction, reason: why };
-    }
-    if (!currentOpen) {
-      return { decision: "REJECT", postDate: currentPostDate, reasonCode, approvalAction: null, reason: "current period is also closed" };
     }
     return { decision: "POST_TO_CURRENT_PERIOD", postDate: currentPostDate, reasonCode, approvalAction: null, reason: "offline sale within auto-post limits" };
   }
@@ -113,11 +115,38 @@ export function routeLedgerEvent({ kind, eventDate, now, amountKes, isPeriodClos
     if (amount > cfg.backdatedInvoice.approvalThresholdKes) {
       return { decision: "REQUIRE_APPROVAL", postDate: currentPostDate, reasonCode, approvalAction, reason: `back-dated invoice requires approval (threshold ${cfg.backdatedInvoice.approvalThresholdKes})` };
     }
-    if (!currentOpen) {
-      return { decision: "REJECT", postDate: currentPostDate, reasonCode, approvalAction: null, reason: "current period is also closed" };
-    }
     return { decision: "POST_TO_CURRENT_PERIOD", postDate: currentPostDate, reasonCode, approvalAction: null, reason: "back-dated invoice within threshold" };
   }
 
   throw new Error(`unknown kind: ${kind}`);
+}
+
+/**
+ * Merge per-business overrides (stored as JSON on Business.closedPeriodPolicy)
+ * over the defaults. Only finite, non-negative numbers are accepted. Anything
+ * else throws, so a bad config can never silently loosen a rule.
+ */
+export function mergeClosedPeriodPolicy(overrides) {
+  const out = {
+    offlineSale: { ...DEFAULT_CLOSED_PERIOD_POLICY.offlineSale },
+    backdatedInvoice: { ...DEFAULT_CLOSED_PERIOD_POLICY.backdatedInvoice },
+  };
+  if (overrides === null || overrides === undefined) return out;
+  if (typeof overrides !== "object" || Array.isArray(overrides)) throw new Error("closedPeriodPolicy must be an object");
+  const take = (group, field, value) => {
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+      throw new Error(`${group}.${field} must be a non-negative number`);
+    }
+    out[group][field] = value;
+  };
+  for (const group of ["offlineSale", "backdatedInvoice"]) {
+    const part = overrides[group];
+    if (part === undefined) continue;
+    if (typeof part !== "object" || part === null) throw new Error(`${group} must be an object`);
+    for (const [field, value] of Object.entries(part)) {
+      if (!(field in DEFAULT_CLOSED_PERIOD_POLICY[group])) throw new Error(`Unknown field ${group}.${field}`);
+      take(group, field, value);
+    }
+  }
+  return out;
 }

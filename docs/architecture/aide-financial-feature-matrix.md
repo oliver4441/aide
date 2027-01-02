@@ -10,12 +10,16 @@ Status key: **Exists** = code present and covered by tests; **Partial** = code p
 | Posting idempotency | Partial (Phase 1) | `JournalEntry.idempotencyKey` unique, advisory lock per business. Migration not applied. |
 | Atomic sale posting | Partial (Phase 1) | Sales and sync roll back with the journal. Invoices, bills, payments, POs, GRNs, stock, transfers: Missing. |
 | Invoice receipts (cash basis) | Implemented, unverified | Receipt posts Dr cash / Cr revenue + VAT in the payment transaction (`invoice_payment:<id>`). Cumulative VAT split. 422 and rollback on failure. |
-| Customer receipts not tied to an invoice | Implemented, unverified | Dr cash / Cr `2200` Customer Deposits. Applying deposits to invoices: Missing. |
-| Manual PAID status | Blocked | `PATCH` returns 409. Only receipts set PAID. |
-| Historic unposted receipts | Open | Read-only query in `docs/architecture/queries/unposted-receipts.sql`. Not auto-backfilled. |
+| Customer receipts not tied to an invoice | Implemented, unverified | Dr cash / Cr `2200` Customer Deposits. |
+| Deposit application to invoices | Implemented, unverified | `POST /api/invoices/[id]/apply-deposit`. Releases 2200, recognises revenue and VAT. |
+| Receipt reversal | Implemented, unverified | `POST .../payments/[paymentId]/reverse`. Mirror journal; receipt kept and marked. Requires `REFUND_CREATE` and a reason. |
+| Back-dated receipts and closed-period routing | Implemented, unverified | `receivedOn` on receipts. Approval returns 202; approved replay posts. Reason codes on journals. |
+| Manual PAID status / cancel with receipts | Blocked | `PATCH` returns 409 for PAID, and for CANCELLED when receipts exist. |
+| Historic unposted receipts | Partial | `GET/POST /api/accounting/receipts/unposted`. Posts only open-period items on their original date. Closed-period and deposit-affected items are manual. |
 | Reversals | Partial | Reversal uses `reversal:<id>` key. No reversal link field on `JournalEntry`. |
-| Period locks | Partial | Exists. Uses UTC month, not Nairobi (real cut-off error for receipts 00:00–03:00 EAT on the 1st). Closed-period routing is designed and tested in `closedPeriodPolicy.mjs`, not wired. |
+| Period locks | Implemented, unverified | Posting keys periods on the Nairobi calendar (`nairobiPeriod`). Payroll and statements readers still use UTC. |
 | Approvals and separation of duties | Exists | `ApprovalPolicy`, `gateAction`, `executeApproval`. Only STOCK_ADJUSTMENT and replay have executors. |
+| Offline sync sales | Partial | Routed on the device event time (closed-period rules). Approval hold for offline sales is not built: such a sale fails with a named error and is not persisted. |
 | Outbox and retry for posting | Partial | `LedgerOutboxEvent` schema added (unapplied, unused by the native path). Worker Missing. Older `accountingOutbox.mjs` is on no runtime path. |
 | AR: invoice statuses, partial payments | Partial | Status and payments exist. Receipts now post to the GL. AR report still reads operational tables. Under cash basis there is no GL AR. |
 | AR: allocations, credit notes, refunds | Missing / Partial | Refunds route exists. Credit notes and allocations Missing. |
@@ -44,7 +48,8 @@ Status key: **Exists** = code present and covered by tests; **Partial** = code p
 | Expenses API | Missing | Approval action type exists. No route. |
 
 ## Phase status
-- Cash-basis invoice receipts and customer receipts: implemented 2027-01-02 (commit pending). Unverified against a database.
+- Cash-basis receipts, customer receipts, deposits, reversal, closed-period routing, Nairobi periods: implemented 2027-01-02. Unverified against a database.
+- Not built from the full spec: see `accounting-decisions.md` §8.
 - Phase 1 (integrity): committed `e197ef0`. Needs a database run to verify.
 - Closed-period routing, outbox schema, eTIMS skeleton: added in this pass. Not wired to routes.
 - Phases 2–6: not started.

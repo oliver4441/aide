@@ -67,6 +67,15 @@ test("if the current period is also closed, nothing auto-posts", () => {
   assert.equal(r.decision, "REJECT");
 });
 
+test("a closed current period rejects before approval, even for an above-threshold back-dated item", () => {
+  // Without this ordering an approval could release a posting into a locked period.
+  const closedNow = (m) => m <= "2027-01";
+  const r = routeLedgerEvent({ kind: "BACKDATED_INVOICE", eventDate: new Date("2026-12-28T08:00:00Z"), now, amountKes: 900000, isPeriodClosed: closedNow });
+  assert.equal(r.decision, "REJECT");
+  const o = routeLedgerEvent({ kind: "OFFLINE_SALE", eventDate: new Date("2026-12-30T08:00:00Z"), now, amountKes: 900000, isPeriodClosed: closedNow });
+  assert.equal(o.decision, "REJECT");
+});
+
 test("invalid input is refused", () => {
   assert.throws(() => routeLedgerEvent({ kind: "OFFLINE_SALE", eventDate: new Date("2026-12-30T08:00:00Z"), now, amountKes: -1, isPeriodClosed }));
   assert.throws(() => routeLedgerEvent({ kind: "NOPE", eventDate: new Date("2026-12-30T08:00:00Z"), now, amountKes: 1, isPeriodClosed }));

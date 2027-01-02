@@ -130,4 +130,16 @@ export const postingKeys = Object.freeze({
     `depreciation:${assetId}:${year}-${String(month).padStart(2, "0")}`,
   invoicePayment: (paymentId) => `invoice_payment:${paymentId}`,
   customerReceipt: (paymentId) => `customer_receipt:${paymentId}`,
+  depositApplication: (applicationId) => `deposit_application:${applicationId}`,
 });
+
+/**
+ * Accounting period (year, month) for a timestamp, on the Nairobi calendar
+ * (EAT, UTC+3, no DST). Periods are keyed on this, never on UTC, so a receipt
+ * at 01:30 EAT on the 1st belongs to the 1st's month.
+ */
+export const NAIROBI_OFFSET_MS = 3 * 60 * 60 * 1000;
+export function nairobiPeriod(date) {
+  const local = new Date(date.getTime() + NAIROBI_OFFSET_MS);
+  return { year: local.getUTCFullYear(), month: local.getUTCMonth() + 1 };
+}

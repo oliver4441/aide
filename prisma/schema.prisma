@@ -186,6 +186,9 @@ model Business {
   ledgerAccountMap Json?    // { cash, mobileMoney, revenue, vatPayable } -> Bigcapital account IDs
   bigcapitalOrgId  String?  // Bigcapital organization ID for this business
   ledgerEvents     LedgerOutboxEvent[]
+  /// Optional overrides for closed-period thresholds (see closedPeriodPolicy.mjs).
+  closedPeriodPolicy Json?
+  depositApplications DepositApplication[]
 
   // AIDE-15: branch price books
   priceBooks PriceBook[]
@@ -670,6 +673,10 @@ model JournalEntry {
   sourceType    String          // sale | purchase | adjustment | opening | expense
   sourceId      String?         // ID of the source record (e.g. Sale.id)
   idempotencyKey String?        @unique // e.g. "sale:<id>"; replays return this entry
+  /// Business date of the event when it was posted into a later period (closed-period routing).
+  eventDate     DateTime?
+  /// Why the entry is outside its event period, e.g. OFFLINE_SALE_CLOSED_PERIOD.
+  reasonCode    String?
   status        JournalStatus   @default(POSTED)
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
@@ -792,6 +799,7 @@ model Invoice {
 
   lines         InvoiceLine[]
   payments      PaymentAllocation[]
+  depositApplications DepositApplication[]
 
   @@unique([businessId, invoiceNumber])
   @@index([businessId])
@@ -832,8 +840,35 @@ model PaymentAllocation {
   invoice       Invoice?          @relation(fields: [invoiceId], references: [id])
   invoiceId     String?
 
+  /// Set when a receipt is reversed. The row is kept; only the reversal is recorded.
+  reversedAt              DateTime?
+  reversalJournalEntryId  String?
+  depositApplications     DepositApplication[]
+
   @@index([businessId])
   @@index([customerId])
+}
+
+/// Application of an unapplied customer receipt (customer deposit) to an invoice.
+model DepositApplication {
+  id               String            @id @default(cuid())
+  amount           Decimal           @db.Decimal(19, 4)
+  createdAt        DateTime          @default(now())
+  createdById      String?
+  journalEntryId   String?
+
+  business         Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId       String
+
+  receipt          PaymentAllocation @relation(fields: [receiptId], references: [id])
+  receiptId        String
+
+  invoice          Invoice           @relation(fields: [invoiceId], references: [id])
+  invoiceId        String
+
+  @@index([receiptId])
+  @@index([invoiceId])
+  @@index([businessId])
 }
 
 enum InvoiceStatus {

@@ -4,6 +4,7 @@ import {
   CORE_ACCOUNT_CODES,
   assertBalanced,
   buildSalePostingLines,
+  nairobiPeriod,
   postingKeys,
 } from "./postingCore.mjs";
 
@@ -55,6 +56,10 @@ export interface PostEntryInput {
    * returns the original entry instead of creating a duplicate.
    */
   idempotencyKey?: string;
+  /** Business date when it differs from the posting date (closed-period routing). */
+  eventDate?: Date;
+  /** Why the entry is outside its event period, e.g. OFFLINE_SALE_CLOSED_PERIOD. */
+  reasonCode?: string;
 }
 
 async function generateEntryNumber(
@@ -78,7 +83,7 @@ export async function postEntry(input: PostEntryInput): Promise<{
   entryId: string;
   entryNumber: string;
 }> {
-  const { businessId, description, sourceType, sourceId, postings, date, tx, idempotencyKey } = input;
+  const { businessId, description, sourceType, sourceId, postings, date, tx, idempotencyKey, eventDate, reasonCode } = input;
 
   if (postings.length === 0) {
     throw new Error("At least one posting is required");
@@ -104,14 +109,12 @@ export async function postEntry(input: PostEntryInput): Promise<{
       }
     }
 
-    // Reject posting into closed or locked accounting periods
+    // Reject posting into closed or locked accounting periods. Periods are keyed
+    // on the Nairobi calendar, not UTC (see nairobiPeriod).
+    const { year, month } = nairobiPeriod(entryDate);
     const period = await db.accountingPeriod.findUnique({
       where: {
-        businessId_year_month: {
-          businessId,
-          year: entryDate.getUTCFullYear(),
-          month: entryDate.getUTCMonth() + 1,
-        },
+        businessId_year_month: { businessId, year, month },
       },
       select: { status: true, label: true },
     });
@@ -182,6 +185,8 @@ export async function postEntry(input: PostEntryInput): Promise<{
         sourceId,
         idempotencyKey: idempotencyKey ?? null,
         date: entryDate,
+        eventDate: eventDate ?? null,
+        reasonCode: reasonCode ?? null,
         status: JournalStatus.POSTED,
         lines: {
           create: lines,
@@ -227,6 +232,8 @@ export async function postSale(input: {
   tax: number | string | Prisma.Decimal;
   paymentMethod: string;
   date?: Date;
+  eventDate?: Date;
+  reasonCode?: string;
   tx?: Prisma.TransactionClient;
 }): Promise<{ entryId: string; entryNumber: string }> {
   const db = input.tx ?? prisma;
@@ -263,6 +270,8 @@ export async function postSale(input: {
         description: l.description,
       })),
       date: input.date,
+      eventDate: input.eventDate,
+      reasonCode: input.reasonCode,
       tx: input.tx,
     });
   } catch (err) {
@@ -278,7 +287,15 @@ export async function reverseEntry(entryId: string): Promise<{
   entryId: string;
   entryNumber: string;
 }> {
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction((tx) => reverseEntryInTx(tx, entryId));
+}
+
+/** Reverse inside the caller's transaction, so a reversal and its side effects commit together. */
+export async function reverseEntryInTx(
+  tx: Prisma.TransactionClient,
+  entryId: string
+): Promise<{ entryId: string; entryNumber: string }> {
+  {
     const original = await tx.journalEntry.findUnique({
       where: { id: entryId },
       include: { lines: { orderBy: { lineOrder: "asc" } } },
@@ -327,7 +344,7 @@ export async function reverseEntry(entryId: string): Promise<{
       tx,
       idempotencyKey: postingKeys.reversal(original.id),
     });
-  });
+  }
 }
 
 /**
@@ -481,3 +498,19 @@ export async function seedChartOfAccounts(businessId: string): Promise<number> {
 
   return created;
 }
+
+/**
+ * Months (YYYY-MM, Nairobi calendar) that are not OPEN for this business. Used to
+ * decide routing before writing. Reads inside the caller's transaction when given.
+ */
+export async function closedMonthsFor(
+  businessId: string,
+  db: Prisma.TransactionClient | typeof prisma = prisma
+): Promise<Set<string>> {
+  const rows = await db.accountingPeriod.findMany({
+    where: { businessId, status: { not: "OPEN" } },
+    select: { year: true, month: true },
+  });
+  return new Set(rows.map((r) => `${r.year}-${String(r.month).padStart(2, "0")}`));
+}
+

@@ -360,3 +360,21 @@
 | Cash-basis VAT treatment | Open | Needs tax adviser confirmation. No compliance claim. |
 | Repository migration chain not replayable from empty (`Terminal` reference) | Open | Pre-existing. |
 | Invoice cancel/write-off after receipt | Open | No reversal flow. |
+
+
+---
+
+## Update 2027-01-02 (second pass): open issues closed or scoped
+
+| Gap | Status | Notes |
+|---|---|---|
+| UTC period key vs Nairobi calendar | Closed in code | `nairobiPeriod` used in `postEntry`. Payroll and statements readers still UTC. |
+| Historic unposted receipts | Partial | Plan and apply endpoints. Closed-period and deposit-affected items manual. |
+| Deposit application to invoices | Closed in code | `apply-deposit` route, `DepositApplication` table. |
+| Receipt reversal / cancel with receipts | Closed in code | `reverse` route; cancel refused with receipts. Write-off has no GL effect (cash basis). |
+| Closed-period routing not wired | Closed in code | Receipts (`receivedOn`) and offline sync use `routeLedgerEvent`. |
+| Closed current period allowed approval path | Closed | Rejected before approval. Test added. |
+| Offline-sale approval hold | Open | Needs batch-replay design. Held sales fail with a named error. |
+| Approval replay end to end | Unverified | Uses existing `executeApproval`. Needs a DB run. |
+| Cash-basis VAT treatment | Open | Tax adviser confirmation needed. |
+| Full spec features (credit notes, AP workflow, FIFO, CRM, FX, bank import, etc.) | Not built | Listed in `accounting-decisions.md` §8. |

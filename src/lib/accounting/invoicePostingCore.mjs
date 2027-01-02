@@ -117,3 +117,28 @@ export function buildUnappliedReceiptLines({ amount, paymentMethod, availableCod
   assertBalanced(lines);
   return lines;
 }
+
+/**
+ * Applying an unapplied customer receipt (deposit) to an invoice. The deposit
+ * liability is released and revenue and VAT are recognised, split as for a receipt:
+ *   Dr 2200 Customer Deposits (amount)
+ *   Cr 4001 Sales Revenue (net)
+ *   Cr 2010 VAT Payable (VAT)
+ */
+export function buildDepositApplicationLines({ split, availableCodes }) {
+  const has = (code) => !availableCodes || availableCodes.has(code);
+  if (!has(ACCOUNTS.CUSTOMER_DEPOSITS)) throw new Error(`Account ${ACCOUNTS.CUSTOMER_DEPOSITS} is required`);
+  if (!has(ACCOUNTS.REVENUE)) throw new Error(`Account ${ACCOUNTS.REVENUE} is required`);
+  if (split.vatMinor > 0n && !has(ACCOUNTS.VAT_PAYABLE)) throw new Error(`Account ${ACCOUNTS.VAT_PAYABLE} is required for VAT`);
+  const lines = [
+    { account: ACCOUNTS.CUSTOMER_DEPOSITS, side: "debit", amount: fromMinor(split.receiptMinor), description: "Customer deposit applied" },
+  ];
+  if (split.netMinor > 0n) {
+    lines.push({ account: ACCOUNTS.REVENUE, side: "credit", amount: fromMinor(split.netMinor), description: "Sales revenue (deposit applied)" });
+  }
+  if (split.vatMinor > 0n) {
+    lines.push({ account: ACCOUNTS.VAT_PAYABLE, side: "credit", amount: fromMinor(split.vatMinor), description: "VAT on deposit applied" });
+  }
+  assertBalanced(lines);
+  return lines;
+}

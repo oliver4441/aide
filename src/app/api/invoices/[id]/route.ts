@@ -3,22 +3,25 @@ import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { hasPermission, Permission } from "@/lib/rbac";
 import { InvoiceStatus, PaymentMethod, Prisma } from "@prisma/client";
-import { AccountingPostingError, ensureCoreAccounts, postEntry } from "@/lib/accounting/post";
+import { AccountingPostingError, closedMonthsFor, ensureCoreAccounts, postEntry } from "@/lib/accounting/post";
 import { splitInvoiceReceipt, buildInvoiceReceiptLines, invoiceReceiptKey } from "@/lib/accounting/invoicePostingCore.mjs";
 import { CORE_ACCOUNT_CODES } from "@/lib/accounting/postingCore.mjs";
+import { routeLedgerEvent, nairobiDay } from "@/lib/accounting/closedPeriodPolicy.mjs";
+import { loadClosedPeriodPolicy, ensureClosedPeriodApprovalPolicies } from "@/lib/accounting/closedPeriodConfig";
+import { gateRequest, approvalResponse } from "@/lib/approvalReplay";
 
 /**
  * AIDE-08: Invoice detail and payment operations.
  *
- * GET    /api/invoices/[id] — Get invoice details
- * PATCH  /api/invoices/[id] — Update invoice status or record payment
- * POST   /api/invoices/[id]/pay — Record payment against invoice
+ * GET    /api/invoices/[id]       Get invoice details
+ * PATCH  /api/invoices/[id]       Update status (PAID and CANCELLED-with-receipts are refused)
+ * POST   /api/invoices/[id]/pay   Record a receipt (cash basis; posts to the GL)
  */
 
 export const dynamic = "force-dynamic";
 
 /**
- * GET — Get invoice details with customer and line items.
+ * GET: invoice details with customer and line items.
  */
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -68,7 +71,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 }
 
 /**
- * PATCH — Update invoice status.
+ * PATCH: update invoice status or notes.
  *
  * Body: { status?: InvoiceStatus, notes?: string }
  */
@@ -112,6 +115,14 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
           { status: 409 }
         );
       }
+      // Cancelling with receipts would leave posted revenue behind an invoice that
+      // no longer exists. Reverse the receipts first.
+      if (status === InvoiceStatus.CANCELLED && new Prisma.Decimal(invoice.amountPaid).gt(0)) {
+        return NextResponse.json(
+          { error: "Reverse the receipts on this invoice before cancelling it" },
+          { status: 409 }
+        );
+      }
       updateData.status = status;
     }
 
@@ -136,11 +147,26 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
   }
 }
 
+/** Parse an optional receivedOn (YYYY-MM-DD or ISO timestamp). Null when absent. */
+function parseReceivedOn(value: unknown, now: Date): Date | null | "invalid" | "future" {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string") return "invalid";
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? new Date(`${value}T12:00:00+03:00`) // noon Nairobi on that day
+    : new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "invalid";
+  if (parsed.getTime() > now.getTime() + 24 * 60 * 60 * 1000) return "future";
+  return parsed;
+}
+
 /**
- * POST /api/invoices/[id]/pay — Record payment against an invoice.
+ * POST: record a receipt against an invoice (cash basis).
  *
- * Body: { amount: number, paymentMethod?: PaymentMethod, reference?: string, notes?: string }
- * Updates invoice status and customer balance.
+ * Body: { amount, paymentMethod?, reference?, notes?, receivedOn? }
+ *
+ * receivedOn back-dates the receipt. If its period is closed, closed-period
+ * routing decides: post now, require approval (returns 202, nothing written
+ * until approved), or reject (422).
  */
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -192,6 +218,58 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       return NextResponse.json({ error: "Invalid payment method" }, { status: 400 });
     }
 
+    const now = new Date();
+    const receivedOn = parseReceivedOn(body?.receivedOn, now);
+    if (receivedOn === "invalid") {
+      return NextResponse.json({ error: "Invalid receivedOn date" }, { status: 400 });
+    }
+    if (receivedOn === "future") {
+      return NextResponse.json({ error: "receivedOn cannot be in the future" }, { status: 400 });
+    }
+    const eventDate = receivedOn ?? now;
+
+    // Closed-period routing. A receipt on today's Nairobi date is an online event;
+    // anything earlier is back-dated.
+    const sameDay = nairobiDay(eventDate) === nairobiDay(now);
+    const closed = await closedMonthsFor(businessId);
+    const route = routeLedgerEvent({
+      kind: sameDay ? "ONLINE" : "BACKDATED_INVOICE",
+      eventDate,
+      now,
+      amountKes: amount.toString(),
+      isPeriodClosed: (month) => closed.has(month),
+      policy: await loadClosedPeriodPolicy(businessId),
+    });
+
+    if (route.decision === "REJECT") {
+      return NextResponse.json({ error: `Receipt rejected: ${route.reason}` }, { status: 422 });
+    }
+
+    if (route.decision === "REQUIRE_APPROVAL") {
+      // A replayed request has already been approved, so post it now.
+      const isApprovedReplay = Boolean(request.headers.get("x-aide-replay"));
+      if (!isApprovedReplay) {
+        await ensureClosedPeriodApprovalPolicies(businessId);
+        const approval = await gateRequest(request, body, {
+          businessId,
+          userId: user.id,
+          actionType: route.approvalAction as never,
+          resourceType: "invoice_receipt",
+          resourceId: `${invoice.id}:${eventDate.toISOString()}:${amount.toString()}`,
+          amount: Number(amount.toString()),
+          params: { id: params.id },
+        });
+        if (!approval) {
+          // No policy means no approval. Refuse rather than post unapproved.
+          return NextResponse.json({ error: "Closed-period approval policy is missing" }, { status: 409 });
+        }
+        return approvalResponse(approval);
+      }
+    }
+
+    const postDate = route.decision === "POST_EVENT_DATE" ? eventDate : now;
+    const reasonCode = route.reasonCode ?? null;
+
     // Chart must exist before the transaction so posting never seeds inside it.
     await ensureCoreAccounts(businessId);
 
@@ -231,6 +309,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
           paymentMethod,
           reference: body?.reference?.trim() || null,
           notes: body?.notes?.trim() || null,
+          paidAt: eventDate,
         },
       });
 
@@ -264,7 +343,9 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
             side: l.side as "debit" | "credit",
             description: l.description,
           })),
-          date: payment.paidAt,
+          date: postDate,
+          eventDate: eventDate.getTime() !== postDate.getTime() ? eventDate : undefined,
+          reasonCode: reasonCode ?? undefined,
           tx,
         });
       } catch (err) {
@@ -314,7 +395,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       return NextResponse.json({ error: outcome.error }, { status: outcome.code });
     }
 
-    return NextResponse.json(outcome);
+    return NextResponse.json({ ...outcome, routing: { decision: route.decision, reasonCode } });
   } catch (err) {
     if (err instanceof AccountingPostingError) {
       // The transaction rolled back, so no payment and no balance change persisted.
