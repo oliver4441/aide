@@ -3,80 +3,85 @@
 import { useState, Suspense, lazy } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import "./login.css";
 
 const SignIn = lazy(() => import("./SignIn"));
 const SignUp = lazy(() => import("./SignUp"));
 
 type Mode = "signin" | "signup";
 
+const POINTS = [
+  { title: "Everyday operations", copy: "Fast POS, receipts, stock and low-stock alerts." },
+  { title: "Financial clarity", copy: "Double-entry books, invoices, statements and reports." },
+  { title: "Always available", copy: "Works offline and syncs when you reconnect." },
+];
+
 export default function LoginPage() {
   const [mode, setMode] = useState<Mode>("signin");
 
   return (
-    <div className="min-h-screen bg-ground">
-      <nav className="absolute top-0 inset-x-0 z-20 flex items-center justify-between px-6 py-5">
-        <Link href="/" className="flex items-center gap-2 text-secondary hover:text-ink transition-colors">
-          <ArrowLeft className="h-4 w-4" />
-          <span className="text-sm font-medium">Back to Home</span>
+    <div className="fl-auth">
+      <header className="fl-auth-topbar">
+        <Link href="/" className="fl-auth-brand" aria-label="Aide home">
+          <span className="fl-auth-logo">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.jpg" alt="Aide logo" width="40" height="40" />
+          </span>
+          <span className="fl-auth-wordmark">Aide<span>.</span></span>
         </Link>
-        <span className="font-display text-lg font-black tracking-tight text-ink">Aide</span>
-      </nav>
+        <Link href="/" className="fl-auth-back">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to home
+        </Link>
+      </header>
 
-      <div className="min-h-screen grid lg:grid-cols-2">
+      <div className="fl-auth-grid">
         {/* Brand panel — desktop only */}
-        <aside className="hidden lg:flex flex-col justify-center px-12 xl:px-20 py-12 bg-surface border-r border-rule relative overflow-hidden">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgb(var(--dp-color-accent-rgb)/0.08),_transparent_60%)]" />
-          <div className="relative z-10 max-w-lg">
-            <p className="text-accent text-xs font-black uppercase tracking-widest mb-4">
-              Business management
+        <aside className="fl-auth-aside">
+          <div className="fl-auth-aside-inner">
+            <p className="fl-auth-kicker">Business management</p>
+            <p className="fl-auth-aside-title">
+              Run your business. <em>Understand every number.</em>
             </p>
-            <h1 className="font-display text-4xl xl:text-5xl font-black tracking-tight text-ink leading-tight mb-6">
-              Run your business with calm, clarity and control.
-            </h1>
-            <p className="text-secondary text-lg leading-relaxed mb-12">
-              Aide brings sales, inventory, operations and visibility into one
-              focused workspace — built for shops, salons, pharmacies and
-              restaurants.
+            <p className="fl-auth-aside-copy">
+              Aide brings sales, inventory, accounting and reporting into one connected
+              workspace — online or offline.
             </p>
-            <ul className="space-y-4">
-              {[
-                { title: "Sales at the counter", desc: "Fast POS, receipts and offline-safe records." },
-                { title: "Stock you can trust", desc: "Inventory that reconciles, even offline." },
-                { title: "Insights that pay", desc: "Reports and visibility for better decisions." },
-              ].map((f) => (
-                <li key={f.title} className="flex items-start gap-3">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-accent" />
+            <ul className="fl-auth-points">
+              {POINTS.map((point) => (
+                <li key={point.title}>
                   <div>
-                    <p className="font-display font-bold text-ink">{f.title}</p>
-                    <p className="text-secondary text-sm">{f.desc}</p>
+                    <p className="fl-auth-point-title">{point.title}</p>
+                    <p className="fl-auth-point-copy">{point.copy}</p>
                   </div>
                 </li>
               ))}
             </ul>
+            <p className="fl-auth-aside-foot">Sow · Tend · Harvest</p>
           </div>
         </aside>
 
         {/* Form panel */}
-        <main className="flex items-center justify-center px-4 py-24 sm:px-8">
-          <div className="w-full max-w-md">
-            <div className="mb-6 text-center lg:hidden md:block hidden sm:block">
-              <p className="text-accent text-xs font-black uppercase tracking-widest mb-4">Business management</p>
-              <h1 className="font-display text-3xl font-black tracking-tight text-ink leading-tight mb-4">
-                Run your business with calm, clarity and control.
-              </h1>
-            </div>
-
-            <h2 className="font-display text-2xl font-black text-ink mb-1">
+        <main className="fl-auth-main">
+          <div className="fl-auth-panel">
+            <p className="fl-auth-kicker fl-auth-mobile-only">Business management</p>
+            <h1 className="fl-auth-title">
               {mode === "signin" ? "Welcome back" : "Create your account"}
-            </h2>
-            <p className="text-secondary text-sm mb-8">
+            </h1>
+            <p className="fl-auth-sub">
               {mode === "signin"
                 ? "Sign in to your business dashboard."
                 : "Set up your business space in under a minute."}
             </p>
 
-            <Suspense fallback={<div className="flex items-center justify-center h-40"><span className="np-spinner w-8 h-8 border-accent" /></div>}>
-              <div className="border border-rule bg-surface">
+            <Suspense
+              fallback={
+                <div style={{ display: "flex", justifyContent: "center", padding: "2.5rem 0" }}>
+                  <span className="fl-auth-spinner" aria-label="Loading" />
+                </div>
+              }
+            >
+              <div className="fl-auth-card">
                 {mode === "signin" ? (
                   <SignIn onModeChange={setMode} />
                 ) : (
@@ -85,7 +90,7 @@ export default function LoginPage() {
               </div>
             </Suspense>
 
-            <p className="text-center text-xs text-secondary mt-8 max-w-xs mx-auto">
+            <p className="fl-auth-foot">
               Your data stays on this device and syncs when you&apos;re online.
             </p>
           </div>
