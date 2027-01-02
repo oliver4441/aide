@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, User, Briefcase, Mail } from "lucide-react";
@@ -11,8 +12,7 @@ interface SignUpProps {
   onModeChange: (m: "signin" | "signup") => void;
 }
 
-const inputClass =
-  "w-full px-4 py-3 border-b border-rule bg-transparent text-ink font-reading text-base focus:outline-none focus:border-ink";
+const inputClass = "fl-auth-input";
 
 export default function SignUp({ onModeChange }: SignUpProps) {
   const [name, setName] = useState("");
@@ -107,13 +107,19 @@ export default function SignUp({ onModeChange }: SignUpProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="px-6 pt-2 pb-6 space-y-4">
+    <form onSubmit={handleSubmit} className="fl-auth-form">
+      {(error || captchaError) ? (
+        <p className="fl-auth-error" role="alert">
+          {error || captchaError}
+        </p>
+      ) : null}
+
       <div>
-        <label className="block text-xs font-bold text-secondary mb-1" htmlFor="name">
+        <label className="fl-auth-label" htmlFor="name">
           Your name
         </label>
-        <div className="relative">
-          <User className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary" />
+        <div className="fl-auth-field">
+          <User className="fl-auth-field-icon" aria-hidden="true" />
           <input
             id="name"
             type="text"
@@ -121,18 +127,18 @@ export default function SignUp({ onModeChange }: SignUpProps) {
             onChange={(e) => setName(e.target.value)}
             required
             autoComplete="name"
-            className={`${inputClass} pl-6`}
+            className={`${inputClass} fl-auth-input--icon`}
             placeholder="Jane Wanjiru"
           />
         </div>
       </div>
 
       <div>
-        <label className="block text-xs font-bold text-secondary mb-1" htmlFor="signup-email">
+        <label className="fl-auth-label" htmlFor="signup-email">
           Email
         </label>
-        <div className="relative">
-          <Mail className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary" />
+        <div className="fl-auth-field">
+          <Mail className="fl-auth-field-icon" aria-hidden="true" />
           <input
             id="signup-email"
             type="email"
@@ -140,17 +146,17 @@ export default function SignUp({ onModeChange }: SignUpProps) {
             onChange={(e) => setEmail(e.target.value)}
             required
             autoComplete="email"
-            className={`${inputClass} pl-6`}
+            className={`${inputClass} fl-auth-input--icon`}
             placeholder="you@example.com"
           />
         </div>
       </div>
 
       <div>
-        <label className="block text-xs font-bold text-secondary mb-1" htmlFor="signup-password">
+        <label className="fl-auth-label" htmlFor="signup-password">
           Password
         </label>
-        <div className="relative">
+        <div className="fl-auth-field">
           <input
             id="signup-password"
             type={showPassword ? "text" : "password"}
@@ -159,34 +165,34 @@ export default function SignUp({ onModeChange }: SignUpProps) {
             required
             minLength={8}
             autoComplete="new-password"
-            className={`${inputClass} pr-12`}
+            className={`${inputClass} fl-auth-input--trailing`}
             placeholder="At least 8 characters"
           />
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary hover:text-ink"
+            className="fl-auth-eye"
             aria-label={showPassword ? "Hide password" : "Show password"}
           >
             {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
           </button>
         </div>
-        <p className="text-xs text-secondary mt-1">Must be at least 8 characters</p>
+        <p className="fl-auth-hint">Must be at least 8 characters</p>
       </div>
 
       <div>
-        <label className="block text-xs font-bold text-secondary mb-1" htmlFor="businessName">
-          Business name <span className="font-normal text-muted">(optional)</span>
+        <label className="fl-auth-label" htmlFor="businessName">
+          Business name <span className="fl-auth-optional">(optional)</span>
         </label>
-        <div className="relative">
-          <Briefcase className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary" />
+        <div className="fl-auth-field">
+          <Briefcase className="fl-auth-field-icon" aria-hidden="true" />
           <input
             id="businessName"
             type="text"
             value={businessName}
             onChange={(e) => setBusinessName(e.target.value)}
             autoComplete="organization"
-            className={`${inputClass} pl-6`}
+            className={`${inputClass} fl-auth-input--icon`}
             placeholder="Wanjiru General Shop"
           />
         </div>
@@ -194,6 +200,7 @@ export default function SignUp({ onModeChange }: SignUpProps) {
 
       <TurnstileWidget
         action="signup"
+        theme="dark"
         onToken={(token) => {
           setCaptchaToken(token);
           if (token) setCaptchaError("");
@@ -213,23 +220,19 @@ export default function SignUp({ onModeChange }: SignUpProps) {
         {loading ? "Creating account..." : "Create Account"}
       </UiButton>
 
-      <div className="flex items-center justify-between">
-        <button type="button" onClick={() => onModeChange("signin")} className="text-xs font-bold text-secondary hover:text-ink hover:underline">
+      <div className="fl-auth-links">
+        <button type="button" onClick={() => onModeChange("signin")} className="fl-auth-link">
           Already have an account? Sign in
         </button>
       </div>
 
       {/* Google OAuth */}
-      <div className="relative flex items-center gap-3">
-        <div className="flex-1 h-px bg-rule" />
-        <span className="text-xs text-secondary font-bold">or</span>
-        <div className="flex-1 h-px bg-rule" />
-      </div>
+      <div className="fl-auth-divider">or</div>
 
       <button
         type="button"
         onClick={() => signIn("google", { callbackUrl: "/dashboard" })}
-        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 border border-rule bg-ground text-ink font-bold text-sm hover:bg-surface transition-colors"
+        className="fl-auth-google"
         disabled={loading}
       >
         <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -241,15 +244,10 @@ export default function SignUp({ onModeChange }: SignUpProps) {
         <span>Continue with Google</span>
       </button>
 
-      <p className="text-center text-xs text-secondary mt-2">
+      <p className="fl-auth-terms">
         By creating an account, you agree to our{" "}
-        <span className="font-bold text-secondary hover:text-ink hover:underline cursor-pointer">
-          Terms of Service
-        </span>{" "}
-        and{" "}
-        <span className="font-bold text-secondary hover:text-ink hover:underline cursor-pointer">
-          Privacy Policy
-        </span>.
+        <Link href="/terms">Terms of Service</Link>{" "}
+        and <Link href="/privacy">Privacy Policy</Link>.
       </p>
     </form>
   );

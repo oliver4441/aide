@@ -13,6 +13,7 @@ import { selectPolicy } from "@/lib/approvalEngine.mjs";
 
 import { isAssignableShift } from "@/lib/shiftGuard";
 import { recordDeviceHeartbeat } from "@/lib/deviceTelemetry";
+import { handlePlatformSync } from "@/lib/platformSync";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,11 @@ const syncBodySchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     const rawBody = await request.json();
+    // Versioned multi-platform operation batches share the authoritative sync
+    // endpoint; legacy Dexie `mutations` keep the original code path below.
+    if (rawBody && typeof rawBody === "object" && Array.isArray((rawBody as Record<string, unknown>).operations)) {
+      return handlePlatformSync(request, rawBody);
+    }
     const parsedBody = syncBodySchema.safeParse(rawBody);
     if (!parsedBody.success) {
       return NextResponse.json(

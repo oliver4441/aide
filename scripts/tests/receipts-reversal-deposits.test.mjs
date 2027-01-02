@@ -209,3 +209,16 @@ function balances2(lines, account) {
   }
   return net.toFixed(4);
 }
+
+test("platform sync payments post their receipt in the same transaction (no unposted receipts)", () => {
+  const src = read("src/lib/platformSync.ts");
+  const start = src.indexOf("async function applyPayment");
+  const end = src.indexOf("async function applyExpense");
+  const body = src.slice(start, end);
+  assert.ok(start > 0 && end > start);
+  assert.match(body, /postEntry\(\{/);
+  assert.match(body, /invoiceReceiptKey\(allocation\.id\)/);
+  assert.match(body, /Cannot pay this invoice/);
+  assert.ok(body.indexOf("postEntry({") > body.indexOf("tx.paymentAllocation.create"), "posting follows the allocation write in the same tx");
+  assert.doesNotMatch(body, /Number\(invoice\.amountPaid\)/, "no float arithmetic on balances");
+});

@@ -1,6 +1,6 @@
 # Aide — Offline-First Business Management Platform
 
-> Aide is an offline-first POS, inventory and reporting app for Kenyan businesses — salons, shops, restaurants, pharmacies. Sell on the POS, track stock, print receipts, export sales. Works without internet and syncs when online.
+> Aide is a connected business management platform for Kenyan businesses — sales, inventory, accounting, customers and reporting in one workspace. Offline-first, with cloud sync when online.
 
 **Live:** https://aide.omixsystems.store
 **GitHub:** https://github.com/oliver4441/aide
@@ -10,6 +10,7 @@
 
 ## What Aide Does
 
+- **Accounting** — double-entry ledger, chart of accounts, journal entries, profit & loss, balance sheet, cash flow, trial balance, VAT summary, customer invoices, supplier bills and payments
 - **Point of Sale** — build a cart, take cash, M-Pesa or card, generate a receipt
 - **Inventory** — add products, auto-generate SKUs, group by category, low-stock alerts
 - **Sales history** — activity log, filter by date, export as CSV or JSON, print receipts

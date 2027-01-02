@@ -11,8 +11,7 @@ interface SignInProps {
   onModeChange: (m: "signin" | "signup") => void;
 }
 
-const inputClass =
-  "w-full px-4 py-3 border-b border-rule bg-transparent text-ink font-reading text-base focus:outline-none focus:border-ink";
+const inputClass = "fl-auth-input";
 
 export default function SignIn({ onModeChange }: SignInProps) {
   const [email, setEmail] = useState("");
@@ -89,9 +88,15 @@ export default function SignIn({ onModeChange }: SignInProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="px-6 pt-2 pb-6 space-y-4">
+    <form onSubmit={handleSubmit} className="fl-auth-form">
+      {(error || captchaError) ? (
+        <p className="fl-auth-error" role="alert">
+          {error || captchaError}
+        </p>
+      ) : null}
+
       <div>
-        <label className="block text-xs font-bold text-secondary mb-1" htmlFor="email">
+        <label className="fl-auth-label" htmlFor="email">
           Email
         </label>
         <input
@@ -112,10 +117,10 @@ export default function SignIn({ onModeChange }: SignInProps) {
       </div>
 
       <div>
-        <label className="block text-xs font-bold text-secondary mb-1" htmlFor="password">
+        <label className="fl-auth-label" htmlFor="password">
           Password
         </label>
-        <div className="relative">
+        <div className="fl-auth-field">
           <input
             id="password"
             type={showPassword ? "text" : "password"}
@@ -123,13 +128,13 @@ export default function SignIn({ onModeChange }: SignInProps) {
             onChange={(e) => setPassword(e.target.value)}
             required
             autoComplete="current-password"
-            className={`${inputClass} pr-12`}
+            className={`${inputClass} fl-auth-input--trailing`}
             placeholder="••••••••"
           />
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary hover:text-ink"
+            className="fl-auth-eye"
             aria-label={showPassword ? "Hide password" : "Show password"}
           >
             {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -139,10 +144,10 @@ export default function SignIn({ onModeChange }: SignInProps) {
 
       {mfaRequired && (
         <div>
-          <label className="block text-xs font-bold text-secondary mb-1" htmlFor="mfaCode">
+          <label className="fl-auth-label" htmlFor="mfaCode">
             Authenticator code
           </label>
-          <div className="relative">
+          <div className="fl-auth-field">
             <input
               id="mfaCode"
               type="text"
@@ -152,12 +157,12 @@ export default function SignIn({ onModeChange }: SignInProps) {
               value={mfaCode}
               onChange={(e) => setMfaCode(e.target.value)}
               required
-              className={inputClass}
+              className={`${inputClass} fl-auth-input--trailing`}
               placeholder="000000 or backup code"
             />
-            <ShieldCheck className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-secondary" />
+            <ShieldCheck className="fl-auth-trailing-icon" />
           </div>
-          <p className="text-xs text-secondary mt-1">
+          <p className="fl-auth-hint">
             Enter a six-digit code from your app, or one of your backup codes.
           </p>
         </div>
@@ -165,6 +170,7 @@ export default function SignIn({ onModeChange }: SignInProps) {
 
       <TurnstileWidget
         action="login"
+        theme="dark"
         onToken={(token) => {
           setCaptchaToken(token);
           if (token) setCaptchaError("");
@@ -184,29 +190,22 @@ export default function SignIn({ onModeChange }: SignInProps) {
         {loading ? "Signing in..." : "Sign In"}
       </UiButton>
 
-      <div className="flex items-center justify-between">
-        <button type="button" onClick={() => onModeChange("signup")} className="text-xs font-bold text-secondary hover:text-ink hover:underline">
+      <div className="fl-auth-links">
+        <button type="button" onClick={() => onModeChange("signup")} className="fl-auth-link">
           New here? Create an account
         </button>
-        <a
-          href="/forgot-password"
-          className="text-xs font-bold text-secondary hover:text-ink hover:underline"
-        >
+        <a href="/forgot-password" className="fl-auth-link">
           Forgot password?
         </a>
       </div>
 
       {/* Google OAuth */}
-      <div className="relative flex items-center gap-3">
-        <div className="flex-1 h-px bg-rule" />
-        <span className="text-xs text-secondary font-bold">or</span>
-        <div className="flex-1 h-px bg-rule" />
-      </div>
+      <div className="fl-auth-divider">or</div>
 
       <button
         type="button"
         onClick={() => signIn("google", { callbackUrl: "/dashboard" })}
-        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 border border-rule bg-ground text-ink font-bold text-sm hover:bg-surface transition-colors"
+        className="fl-auth-google"
         disabled={loading}
       >
         <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
