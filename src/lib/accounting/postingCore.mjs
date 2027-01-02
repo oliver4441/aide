@@ -12,7 +12,7 @@ const SCALE = 10n ** BigInt(MONEY_SCALE);
 const PLAIN_DECIMAL_RE = /^-?\d+(\.\d+)?$/;
 
 /** Account codes the standard chart seeds and that sale postings depend on. */
-export const CORE_ACCOUNT_CODES = Object.freeze(["1000", "1010", "1100", "2010", "4001", "5001"]);
+export const CORE_ACCOUNT_CODES = Object.freeze(["1000", "1010", "1100", "2010", "2200", "4001", "5001"]);
 
 /** Payment method → cash/bank account. Falls back to Cash (1000) when the mapped account is absent. */
 export const PAYMENT_ACCOUNT_CODE = Object.freeze({
@@ -128,4 +128,6 @@ export const postingKeys = Object.freeze({
   reversal: (entryId) => `reversal:${entryId}`,
   depreciation: (assetId, year, month) =>
     `depreciation:${assetId}:${year}-${String(month).padStart(2, "0")}`,
+  invoicePayment: (paymentId) => `invoice_payment:${paymentId}`,
+  customerReceipt: (paymentId) => `customer_receipt:${paymentId}`,
 });

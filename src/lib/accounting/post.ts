@@ -415,6 +415,7 @@ export async function seedChartOfAccounts(businessId: string): Promise<number> {
 
     { code: "2000", name: "Accounts Payable", type: "LIABILITY", subType: "ACCOUNTS_PAYABLE", isSystem: true, description: "Amounts owed to suppliers" },
     { code: "2010", name: "VAT Payable", type: "LIABILITY", subType: "CURRENT_LIABILITY", isSystem: true, description: "VAT owed to KRA" },
+    { code: "2200", name: "Customer Deposits", type: "LIABILITY", subType: "CURRENT_LIABILITY", isSystem: true, description: "Customer receipts not yet applied to an invoice" },
     { code: "2100", name: "Short-term Loan", type: "LIABILITY", subType: "CURRENT_LIABILITY", isSystem: true, description: "Loans due within 12 months" },
     { code: "2500", name: "Long-term Loan", type: "LIABILITY", subType: "LONG_TERM_LIABILITY", isSystem: true, description: "Loans due after 12 months" },
 

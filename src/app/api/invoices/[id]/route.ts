@@ -3,6 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { hasPermission, Permission } from "@/lib/rbac";
 import { InvoiceStatus, PaymentMethod, Prisma } from "@prisma/client";
+import { AccountingPostingError, ensureCoreAccounts, postEntry } from "@/lib/accounting/post";
+import { splitInvoiceReceipt, buildInvoiceReceiptLines, invoiceReceiptKey } from "@/lib/accounting/invoicePostingCore.mjs";
+import { CORE_ACCOUNT_CODES } from "@/lib/accounting/postingCore.mjs";
 
 /**
  * AIDE-08: Invoice detail and payment operations.
@@ -101,6 +104,14 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
       if (!Object.values(InvoiceStatus).includes(status)) {
         return NextResponse.json({ error: "Invalid status" }, { status: 400 });
       }
+      // Cash-basis revenue is posted only when a receipt is recorded. Marking an
+      // invoice PAID here would create revenue-free state with no journal entry.
+      if (status === InvoiceStatus.PAID) {
+        return NextResponse.json(
+          { error: "Record a payment to mark an invoice paid; status cannot be set directly" },
+          { status: 409 }
+        );
+      }
       updateData.status = status;
     }
 
@@ -181,6 +192,9 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       return NextResponse.json({ error: "Invalid payment method" }, { status: 400 });
     }
 
+    // Chart must exist before the transaction so posting never seeds inside it.
+    await ensureCoreAccounts(businessId);
+
     // Use transaction with fresh invoice read to prevent double-payment races
     const outcome = await prisma.$transaction(async (tx) => {
       // Lock the invoice row so concurrent payments serialise. Without the lock
@@ -219,6 +233,44 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
           notes: body?.notes?.trim() || null,
         },
       });
+
+      // Cash-basis posting: the receipt is the revenue event. It commits or rolls
+      // back with the payment row, so a payment can never persist unposted.
+      try {
+        const accounts = await tx.account.findMany({
+          where: { businessId, code: { in: [...CORE_ACCOUNT_CODES] }, isActive: true },
+          select: { code: true },
+        });
+        const split = splitInvoiceReceipt({
+          total: freshInvoice.total.toString(),
+          tax: freshInvoice.tax.toString(),
+          priorPaid: freshInvoice.amountPaid.toString(),
+          receipt: amount.toString(),
+        });
+        const receiptLines = buildInvoiceReceiptLines({
+          split,
+          paymentMethod,
+          availableCodes: new Set(accounts.map((a) => a.code)),
+        });
+        await postEntry({
+          businessId,
+          description: `Invoice ${freshInvoice.invoiceNumber} receipt`,
+          sourceType: "invoice_payment",
+          sourceId: payment.id,
+          idempotencyKey: invoiceReceiptKey(payment.id),
+          postings: receiptLines.map((l) => ({
+            account: l.account,
+            amount: l.amount,
+            side: l.side as "debit" | "credit",
+            description: l.description,
+          })),
+          date: payment.paidAt,
+          tx,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        throw new AccountingPostingError(`Receipt for ${freshInvoice.invoiceNumber} could not be posted: ${message}`);
+      }
 
       const newAmountPaid = new Prisma.Decimal(freshInvoice.amountPaid).add(amount);
       const newBalanceDue = outstanding.sub(amount);
@@ -264,6 +316,10 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
 
     return NextResponse.json(outcome);
   } catch (err) {
+    if (err instanceof AccountingPostingError) {
+      // The transaction rolled back, so no payment and no balance change persisted.
+      return NextResponse.json({ error: err.message }, { status: 422 });
+    }
     return toAuthError(err);
   }
 }

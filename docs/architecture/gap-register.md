@@ -344,3 +344,19 @@
 ---
 
 *This register is a living document. Update as gaps close and new ones are discovered.*
+---
+
+## Update 2027-01-02: cash-basis receipts
+
+| Gap | Status | Notes |
+|---|---|---|
+| Invoice receipts post no journal entry | Closed in code (unverified DB run) | `src/app/api/invoices/[id]/route.ts`, `src/lib/accounting/invoicePostingCore.mjs`. Key `invoice_payment:<id>`. |
+| Customer receipts post no journal entry | Closed in code (unverified DB run) | `src/app/api/customers/[id]/pay/route.ts`. Goes to `2200` Customer Deposits. |
+| Manual PAID status bypasses posting | Closed | `PATCH` returns 409. |
+| Receipts amounts handled as float (customer pay) | Closed | Decimal, 4 dp. |
+| Historic unposted receipts | Open | Review with `docs/architecture/queries/unposted-receipts.sql`. |
+| UTC period key vs Nairobi calendar | Open | Documented in `accounting-decisions.md` §8. Needs a decision and a test. |
+| Deposit application to invoices | Open | Not built. |
+| Cash-basis VAT treatment | Open | Needs tax adviser confirmation. No compliance claim. |
+| Repository migration chain not replayable from empty (`Terminal` reference) | Open | Pre-existing. |
+| Invoice cancel/write-off after receipt | Open | No reversal flow. |
