@@ -180,11 +180,15 @@ export async function authenticateWithMfa(
     if (!(await verifySecondFactor("user", user.id, mfaCode))) return null;
   }
 
-  return {
-    sub: user.id,
-    email: user.email,
-    name: user.name,
-    role: "user",
-    businessId: user.businesses[0]?.businessId ?? null,
-  };
+    return {
+      sub: user.id,
+      email: user.email,
+      name: user.name,
+      role: "user",
+      businessId: user.businesses[0]?.businessId ?? null,
+      // Stage 2 platform fix: the session guard requires a numeric tokenVersion
+      // on every credential. Omitting it here caused every bearer token minted
+      // for a regular User to be rejected on its first API call.
+      tokenVersion: user.tokenVersion,
+    };
 }
