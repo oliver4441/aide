@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { UnifiedRelease } from "@/lib/releases";
+import FallowFooter from "@/components/landing/FallowFooter";
 import "./fallow.css";
 import "./fallow-landing.css";
 
@@ -1262,18 +1263,7 @@ export default function FallowLanding() {
         </section>
       </main>
 
-      <footer className="fallow-footer">
-        <span>2026 Aide. All rights reserved.</span>
-        <span>Built for offline-first business management</span>
-        <div className="fallow-footer-links">
-          <Link href="/downloads" prefetch={false}>Downloads</Link>
-          <Link href="/changelog" prefetch={false}>Changelog</Link>
-          <Link href="/help" prefetch={false}>Help</Link>
-          <Link href="/docs" prefetch={false}>Docs</Link>
-          <Link href="/privacy" prefetch={false}>Privacy</Link>
-          <Link href="/terms" prefetch={false}>Terms</Link>
-        </div>
-      </footer>
+      <FallowFooter />
     </div>
   );
 }
