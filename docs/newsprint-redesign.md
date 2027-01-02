@@ -32,7 +32,7 @@ Apply the Newsprint design system to the existing Aide codebase as a full replac
 - `src/components/ui/Container.tsx`
 - `src/components/ThemeProvider.tsx`, `src/components/ThemeToggle.tsx`
 - `src/components/Sidebar.tsx`
-- `src/components/BusinessGate.tsx`, `src/components/OfflineStatus.tsx`
+- `src/components/OfflineStatus.tsx`
 - `src/components/OnlineStatus.tsx`, `src/components/pwa/*`
 
 **Dashboard sections**:

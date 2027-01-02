@@ -62,7 +62,9 @@ async function main() {
     });
   }
 
-  // Business user (creates their own business on first login via BusinessGate)
+  // Business user account. Registration normally provisions the business in
+  // the same transaction, so this seed leaves it business-less for explicit
+  // linking.
   const existingUser = await prisma.user.findUnique({ where: { email: userEmail } });
   if (!existingUser) {
     const userHash = await bcrypt.hash(userPassword, 10);

@@ -1,7 +1,6 @@
 import Sidebar from "@/components/Sidebar";
 import DashboardMain from "@/components/DashboardMain";
 import DashboardInit from "@/components/DashboardInit";
-import BusinessGate from "@/components/BusinessGate";
 import HelpWidget from "@/components/help/HelpWidget";
 import OnboardingFlow from "@/components/onboarding/OnboardingFlow";
 import ReviewPrompt from "@/components/reviews/ReviewPrompt";
@@ -16,7 +15,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <DashboardInit />
       <BackgroundSync />
       <OnboardingFlow />
-      <BusinessGate />
       <Sidebar />
       <DashboardMain>{children}</DashboardMain>
       <HelpWidget />

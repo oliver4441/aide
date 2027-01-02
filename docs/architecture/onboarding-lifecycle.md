@@ -25,13 +25,12 @@ business, an API error, or a dismissed/completed state all suppress the modal.
 best-effort cache used when the PATCH confirming dismissal/completion fails.
 That cache never *enables* onboarding — it can only suppress it.
 
-## Sequencing with BusinessGate
+## Business prerequisite
 
-`BusinessGate` owns the first-run sequence until the account has a business.
 `OnboardingFlow` will not render while `session.user.businessId` is absent, so
-the two overlays cannot race. Registration already creates the organization,
-first business and OWNER membership in one transaction; onboarding never
-creates or overwrites business records.
+onboarding only ever runs once the account has a business. Registration
+already creates the organization, first business and OWNER membership in one
+transaction; onboarding never creates or overwrites business records.
 
 ## Migration
 

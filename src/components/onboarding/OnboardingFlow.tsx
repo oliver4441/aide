@@ -32,8 +32,9 @@ export default function OnboardingFlow() {
 
   useEffect(() => {
     if (status !== "authenticated" || !email || role === "admin") return;
-    // BusinessGate owns the first-run sequence until a business exists; do
-    // not spend an API call on an account that cannot show this modal.
+    // Onboarding is a post-business first-run step: an account without a
+    // business has nothing to onboard into, so fail closed and skip the API
+    // call rather than stacking overlays.
     if (!businessId) return;
     const identity = `${email}:${businessId}`;
     if (checkedFor.current === identity) return;
