@@ -147,7 +147,7 @@ export default function HelpCenter({ open, onClose }: HelpCenterProps) {
               { n: 2, title: "Sell", d: "New Sale → tap items → Complete Sale. Stock deducts itself." },
               { n: 3, title: "Share the receipt", d: "Print it, or tap 'Send to Customer' so they get it on their phone." },
               { n: 4, title: "Track everything", d: "Dashboard shows live revenue & profit; Reports shows best sellers and trends." },
-              { n: 5, title: "Sell offline, sync later", d: "No internet? Keep selling. Everything syncs when you reconnect — or tap 'Sync now'." },
+              { n: 5, title: "Sell offline, sync later", d: "No internet? Keep selling. Everything syncs automatically in the background when you reconnect." },
             ].map((s) => (
               <div key={s.n} className="flex gap-3 border border-rule">
                 <span className="w-5 h-5 border border-ink flex items-center justify-center shrink-0 font-display font-black text-xs text-ink mt-0.5">

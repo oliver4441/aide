@@ -1,4 +1,4 @@
-const VERSION = "v7";
+const VERSION = "v8";
 const CACHE_NAME = `aide-${VERSION}`;
 const OFFLINE_PAGE = "/offline.html";
 
@@ -70,6 +70,17 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
   }
+});
+
+// Background Sync: when the browser reports connectivity is back, wake any open
+// Aide window so the app-level sync engine can push the outbox and pull changes.
+self.addEventListener("sync", (event) => {
+  if (event.tag !== "aide-sync") return;
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => clients.forEach((c) => c.postMessage({ type: "AIDE_SYNC_WAKE" }))),
+  );
 });
 
 self.addEventListener("activate", (event) => {

@@ -122,7 +122,7 @@ export default function HelpPage() {
               { n: 3, title: "Sell at the POS", d: "New Sale → tap items to build the cart → choose Cash, M-Pesa, or Card → Complete Sale. Stock updates automatically." },
               { n: 4, title: "Share the receipt", d: "Print it, or let the customer scan the QR code to get the receipt on their phone and save it as PDF." },
               { n: 5, title: "Watch your numbers", d: "Dashboard shows today's revenue and profit live. Reports breaks down best sellers, payment methods, and weekly trends." },
-              { n: 6, title: "Work anywhere", d: "No internet? Keep selling — everything is stored on your phone and syncs safely when you reconnect. Use 'Sync now' to push immediately." },
+              { n: 6, title: "Work anywhere", d: "No internet? Keep selling — everything is stored on your phone and syncs automatically in the background as soon as you are back online." },
               { n: 7, title: "Export your records", d: "Sales History exports your transactions as CSV or JSON — perfect for your accountant or bookkeeping." },
               { n: 8, title: "Turn on notifications", d: "Tap the bell icon for your notification centre, or Settings → Notifications to choose what you get alerted about — new sales, low stock, and system updates." },
               { n: 9, title: "Install the app", d: "Use the Install banner (or browser menu → Add to Home Screen) so Aide opens full-screen like a native app and works offline. The Android APK is on the Get the app page; on desktop and iPhone you install it from the browser." },
@@ -232,7 +232,7 @@ export default function HelpPage() {
               },
               {
                 title: "Sync health & recovery",
-                desc: "If a sale hasn't synced yet, Settings → Sync health shows what is still waiting to upload from this device, anything that needs attention, and when the last sync ran. Tap 'Sync now' to push straight away.",
+                desc: "If a sale hasn't synced yet, Settings → Sync health shows what is still waiting to upload from this device, anything that needs attention, and when the last sync ran. Aide syncs in the background on its own, so you normally don't need to do anything.",
                 linkHref: "/dashboard/settings/sync-health",
                 linkLabel: "Open sync health",
                 icon: (
