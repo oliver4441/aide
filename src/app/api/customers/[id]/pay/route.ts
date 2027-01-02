@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { hasPermission, Permission } from "@/lib/rbac";
 import { PaymentMethod, Prisma } from "@prisma/client";
-import { AccountingPostingError, ensureCoreAccounts, postEntry } from "@/lib/accounting/post";
+import { AccountingPostingError, closedMonthsFor, ensureCoreAccounts, postEntry } from "@/lib/accounting/post";
+import { nairobiPeriod } from "@/lib/accounting/postingCore.mjs";
 import { buildUnappliedReceiptLines } from "@/lib/accounting/invoicePostingCore.mjs";
 import { CORE_ACCOUNT_CODES, postingKeys } from "@/lib/accounting/postingCore.mjs";
 
@@ -66,6 +67,18 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     }
 
     await ensureCoreAccounts(businessId);
+
+    // This route has no closed-period approval hold yet, so a payment dated in a
+    // closed month is refused before any write. Payments are dated now (open month).
+    const closed = await closedMonthsFor(businessId);
+    const paidMonth = nairobiPeriod(new Date());
+    const paidKey = `${paidMonth.year}-${String(paidMonth.month).padStart(2, "0")}`;
+    if (closed.has(paidKey)) {
+      return NextResponse.json(
+        { error: `Customer payment rejected: period ${paidKey} is closed` },
+        { status: 422 }
+      );
+    }
 
     // Record payment, post it, and update the customer balance atomically.
     const result = await prisma.$transaction(async (tx) => {

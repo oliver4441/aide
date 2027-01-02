@@ -34,3 +34,18 @@ export async function ensureClosedPeriodApprovalPolicies(businessId: string): Pr
     });
   }
 }
+
+/**
+ * Thrown by sale writes that must wait for closed-period approval. Nothing has
+ * been written when this is thrown. The caller holds the mutation as an approval.
+ */
+export class PeriodApprovalRequired extends Error {
+  constructor(
+    public readonly approvalAction: string,
+    public readonly reason: string,
+    public readonly amount: number
+  ) {
+    super(`Offline sale requires approval (${approvalAction}): ${reason}`);
+    this.name = "PeriodApprovalRequired";
+  }
+}

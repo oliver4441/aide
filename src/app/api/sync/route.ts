@@ -6,7 +6,12 @@ import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { resolveConflict, checkStockOversell } from "@/lib/conflicts";
 import { closedMonthsFor, ensureCoreAccounts, postSale } from "@/lib/accounting/post";
 import { routeLedgerEvent } from "@/lib/accounting/closedPeriodPolicy.mjs";
-import { loadClosedPeriodPolicy } from "@/lib/accounting/closedPeriodConfig";
+import {
+  loadClosedPeriodPolicy,
+  ensureClosedPeriodApprovalPolicies,
+  PeriodApprovalRequired,
+} from "@/lib/accounting/closedPeriodConfig";
+import { gateRequest } from "@/lib/approvalReplay";
 import { recordSaleMovements } from "@/lib/inventoryLedger";
 import { hasPermission, Permission } from "@/lib/rbac";
 import { selectPolicy } from "@/lib/approvalEngine.mjs";
@@ -64,6 +69,11 @@ export async function POST(request: NextRequest) {
       );
     }
     const { mutations, deviceId, device } = parsedBody.data;
+    // Set only on a server-side approval replay (see approvalExecutors). A replayed
+    // offline sale was approved, so it is written without asking for approval again.
+    // Safe to trust: apiAuth verifies this header against NEXTAUTH_SECRET and rejects
+    // an invalid token before this line runs, so only a real approval replay sets it.
+    const approvedReplay = Boolean(request.headers.get("x-aide-replay"));
 
     const { user, businessId } = await requireBusiness(parsedBody.data.businessId ?? null, request);
     const membership = await prisma.businessMembership.findUnique({
@@ -112,13 +122,29 @@ export async function POST(request: NextRequest) {
             conflicts,
             membership.role,
             businessId,
-            user.id
+            user.id,
+            approvedReplay
           );
           synced++;
         } else {
           failed.push({ table, recordId, error: `Unsupported sync table: ${table}` });
         }
       } catch (err: any) {
+        if (err instanceof PeriodApprovalRequired) {
+          // Nothing was written. The sale is held for approval, and the device keeps it queued.
+          const marker = await holdOfflineSale(
+            request,
+            businessId,
+            user.id,
+            // Replay body = this one mutation, in the sync body shape, so an approved
+            // replay applies exactly the held sale and nothing else in the batch.
+            { deviceId, device, mutations: [mutation] },
+            recordId,
+            err
+          );
+          failed.push({ table, recordId, error: marker });
+          continue;
+        }
         console.error(`Mutation failed for ${table}/${recordId}:`, err?.message);
         failed.push({
           table,
@@ -142,10 +168,60 @@ export async function POST(request: NextRequest) {
       }
     );
 
+    // A replayed approval must fail loudly when its write fails, so the executor
+    // resets it and it can be retried. A 200 here would mark a lost sale as done.
+    if (approvedReplay && failed.length > 0) {
+      return NextResponse.json({ error: "Approved offline sale was not applied", failed }, { status: 409 });
+    }
+
     return NextResponse.json({ synced, conflicts, failed });
   } catch (err) {
     return toAuthError(err);
   }
+}
+
+/**
+ * Hold an offline sale for closed-period approval. Returns the marker the device
+ * reads from `failed[].error`:
+ *   APPROVAL_PENDING:<requestId>   keep queued; retry later (same request is reused)
+ *   APPROVAL_REJECTED:<requestId>  terminal; the sale will not be recorded
+ * Retries never create a second request for the same sale.
+ */
+async function holdOfflineSale(
+  request: NextRequest,
+  businessId: string,
+  userId: string,
+  body: unknown,
+  recordId: string,
+  err: PeriodApprovalRequired
+): Promise<string> {
+  const prior = await prisma.approvalRequest.findFirst({
+    where: { businessId, resourceType: "offline_sale", resourceId: recordId },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, status: true, executedAt: true },
+  });
+  if (prior) {
+    if (prior.status === "PENDING" || (prior.status === "APPROVED" && !prior.executedAt)) {
+      return `APPROVAL_PENDING:${prior.id}`;
+    }
+    if (prior.status === "REJECTED" || prior.status === "CANCELLED") {
+      return `APPROVAL_REJECTED:${prior.id}`;
+    }
+    return `Approved offline sale was not applied (request ${prior.id})`;
+  }
+
+  await ensureClosedPeriodApprovalPolicies(businessId);
+  const approval = await gateRequest(request, body, {
+    businessId,
+    userId,
+    actionType: err.approvalAction as Parameters<typeof gateRequest>[2]["actionType"],
+    resourceType: "offline_sale",
+    resourceId: recordId,
+    amount: err.amount,
+    params: {},
+  });
+  if (!approval) return "Closed-period approval policy is missing";
+  return `APPROVAL_PENDING:${approval.id}`;
 }
 
 async function handleProductMutation(
@@ -395,7 +471,8 @@ async function handleSaleMutation(
   conflicts: any[],
   role: BusinessRole,
   businessId: string,
-  cashierUserId: string
+  cashierUserId: string,
+  approvedReplay = false
 ) {
   if (action === "delete") {
     throw new Error("Deleting sales via sync is not supported");
@@ -498,8 +575,8 @@ async function handleSaleMutation(
   if (route.decision === "REJECT") {
     throw new Error(`Offline sale rejected: ${route.reason}`);
   }
-  if (route.decision === "REQUIRE_APPROVAL") {
-    throw new Error(`Offline sale requires approval (${route.approvalAction}): ${route.reason}`);
+  if (route.decision === "REQUIRE_APPROVAL" && !approvedReplay) {
+    throw new PeriodApprovalRequired(route.approvalAction ?? "JOURNAL", route.reason, total);
   }
 
   // The sale and its journal entry commit together. A posting failure rolls

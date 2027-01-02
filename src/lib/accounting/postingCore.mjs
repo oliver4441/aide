@@ -143,3 +143,10 @@ export function nairobiPeriod(date) {
   const local = new Date(date.getTime() + NAIROBI_OFFSET_MS);
   return { year: local.getUTCFullYear(), month: local.getUTCMonth() + 1 };
 }
+
+/** First instant of the Nairobi calendar month containing `date`. */
+export function nairobiMonthStart(date) {
+  const { year, month } = nairobiPeriod(date);
+  // 00:00 EAT is 21:00 UTC on the previous day (EAT is UTC+3, no DST).
+  return new Date(Date.UTC(year, month - 1, 1) - NAIROBI_OFFSET_MS);
+}

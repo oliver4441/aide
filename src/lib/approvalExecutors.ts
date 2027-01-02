@@ -140,6 +140,12 @@ async function replayHandler(path: string, method: string): Promise<RouteHandler
     routeModule = await import("@/app/api/products/[id]/route");
   } else if (pathname === "/api/stock-adjustments") {
     routeModule = await import("@/app/api/stock-adjustments/route");
+  } else if (pathname === "/api/sync") {
+    // Held offline sales: replays a single-mutation batch (see holdOfflineSale).
+    routeModule = await import("@/app/api/sync/route");
+  } else if (/^\/api\/invoices\/[^/]+$/.test(pathname)) {
+    // Back-dated receipts held for closed-period approval (POST /api/invoices/[id]).
+    routeModule = await import("@/app/api/invoices/[id]/route");
   } else {
     throw new Error(`No approval replay handler for ${pathname}`);
   }

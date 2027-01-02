@@ -46,6 +46,8 @@ The earlier decision (2027-01-02, morning) made Bigcapital the system of record.
 - Pure routing is tested in `scripts/tests/closed-period-policy.test.mjs`. Wiring is checked in `scripts/tests/receipts-reversal-deposits.test.mjs`.
 
 
+Offline-sale approval hold (implemented): a sale that needs closed-period approval writes nothing. `/api/sync` returns `APPROVAL_PENDING:<requestId>` in `failed[]` and the device keeps it queued. Approval replays the one held mutation through the `/api/sync` route (`replayHandler`). A retry reuses the existing approval. A rejected approval returns `APPROVAL_REJECTED` (terminal).
+
 ## 6. Approval and separation of duties — existing engine reused
 `ApprovalPolicy`, `gateAction`, and `executeApproval` already provide thresholds, minimum approvals, and requester/approver separation. The two new action types plug into them. Nothing is posted by AI.
 
