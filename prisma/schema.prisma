@@ -182,6 +182,10 @@ model Business {
   // AIDE-15: branch price books
   priceBooks PriceBook[]
   productBarcodes ProductBarcode[]
+
+  // Multi-platform sync ledger + CRM activities (Stage 2)
+  syncOperations SyncOperation[]
+  crmActivities  CrmActivity[]
 }
 
 // Legal entity / company that owns one or more businesses (branches / stores)
@@ -753,6 +757,7 @@ model Customer {
   invoices      Invoice[]
   payments      PaymentAllocation[]
   creditSales   Sale[]            // sales on credit linked to this customer
+  activities    CrmActivity[]
 
   @@unique([businessId, customerCode])
   @@index([businessId])
@@ -2342,4 +2347,65 @@ model PriceBookLine {
   @@unique([priceBookId, productId, effectiveFrom])
   @@index([productId])
   @@index([priceBookId])
+}
+
+// =====================================================================
+// Multi-platform sync operations (Stage 2)
+// =====================================================================
+// One row per client-generated operationId within a business. The unique
+// (businessId, operationId) constraint is the authoritative idempotency guard
+// for offline submissions from Web, Desktop and Android. A record in APPLIED
+// state guarantees its accounting/financial side effects happened exactly once.
+enum SyncOperationStatus {
+  APPLIED
+  CONFLICT
+  FAILED
+  REJECTED
+}
+
+model SyncOperation {
+  id            String               @id @default(cuid())
+  businessId    String
+  operationId   String
+  userId        String?
+  deviceId      String?
+  platform      String?
+  entity        String
+  entityId      String
+  action        String
+  digest        String?
+  payload       Json
+  status        SyncOperationStatus  @default(APPLIED)
+  result        Json?
+  error         String?
+  attempts      Int                  @default(1)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  business      Business             @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, operationId])
+  @@index([businessId, createdAt])
+  @@index([businessId, status])
+  @@index([businessId, entity, entityId])
+}
+
+// Server-side CRM / sales activity log captured from any platform.
+model CrmActivity {
+  id             String        @id @default(cuid())
+  businessId     String
+  customerId     String?
+  type           String
+  subject        String
+  notes          String?
+  occurredAt     DateTime      @default(now())
+  createdBy      String?
+  syncOperationId String?
+  createdAt      DateTime      @default(now())
+
+  business       Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer       Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, occurredAt])
+  @@index([businessId, customerId])
 }
