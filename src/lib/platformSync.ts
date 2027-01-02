@@ -12,7 +12,7 @@ import { Permission } from "./rbac";
 import { recordAudit } from "./audit";
 import { postEntry, postSale, seedChartOfAccounts } from "./accounting/post";
 import { recordSaleMovements } from "./inventoryLedger";
-import { checkStockOversell, resolveConflict } from "./conflicts";
+import { resolveConflict } from "./conflicts";
 import { isAssignableShift } from "./shiftGuard";
 import { versionedError, versionedJson } from "./platformApi";
 import {
@@ -474,6 +474,33 @@ async function applySale(tx: Tx, businessId: string, userId: string, op: SyncEnv
     }
   }
 
+  // Pre-flight stock check BEFORE any write: an oversell must not create a sale,
+  // move stock or post to the ledger. It is returned as a CONFLICT for explicit
+  // resolution instead.
+  const requiredByProduct = new Map<string, number>();
+  for (const item of items) {
+    if (!item.productId) continue;
+    const pid = String(item.productId);
+    requiredByProduct.set(pid, (requiredByProduct.get(pid) ?? 0) + Number(item.quantity));
+  }
+  for (const [pid, needed] of Array.from(requiredByProduct.entries())) {
+    const product = await tx.product.findUnique({ where: { id: pid } });
+    if (!product || product.businessId !== businessId) throw new Error("Product does not belong to business");
+    if (product.isService) continue;
+    if (product.quantity < needed) {
+      return {
+        result: { status: "manual-review" },
+        conflict: {
+          entityType: "product",
+          entityId: pid,
+          clientData: { requested: needed, saleId: op.entityId },
+          serverData: { quantity: product.quantity },
+          reason: "stock-oversell",
+        },
+      };
+    }
+  }
+
   let shiftId: string | null = null;
   if (typeof saleData.shiftId === "string" && saleData.shiftId) {
     shiftId = (await isAssignableShift(businessId, userId, saleData.shiftId)) ? saleData.shiftId : null;
@@ -534,20 +561,10 @@ async function applySale(tx: Tx, businessId: string, userId: string, op: SyncEnv
 
   await recordSaleMovements(tx, { businessId, saleId: sale.id, items: movementItems });
 
-  let conflict: ApplyOutcome["conflict"];
+  // Stock sufficiency was verified above, before any write.
   for (const [productId, movements] of Array.from(movementsByProduct.entries())) {
     const product = await tx.product.findUnique({ where: { id: productId } });
     if (!product || product.isService) continue;
-    const check = checkStockOversell(productId, product.quantity, movements);
-    if (!check.ok && !conflict) {
-      conflict = {
-        entityType: "product",
-        entityId: productId,
-        clientData: { quantity: check.finalQuantity },
-        serverData: { quantity: product.quantity },
-        reason: "stock-oversell",
-      };
-    }
     await tx.product.update({
       where: { id: productId },
       data: { quantity: { decrement: movements.reduce((sum, m) => sum + Math.abs(m.delta), 0) } },
@@ -568,7 +585,6 @@ async function applySale(tx: Tx, businessId: string, userId: string, op: SyncEnv
   });
   return {
     result: { id: sale.id, accountingPosted: true, entryNumber: entry.entryNumber },
-    conflict,
   };
 }
 
