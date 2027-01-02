@@ -297,6 +297,16 @@
   margin: 0;
 }
 
+/* Cloudflare Turnstile — centred, dark-themed, never wider than the form */
+.fl-auth [data-turnstile-action] {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.15rem 0;
+}
+.fl-auth [data-turnstile-action] > div { margin: 0 auto; }
+
 /* primary submit (UiButton) — pill, coral, Fallow mono */
 .fl-auth .np-btn {
   width: 100%;
