@@ -37,7 +37,7 @@ test("accepts only known onboarding preference values", () => {
   assert.equal(parseOnboardingPreferences({ extra: "unexpected" }), null);
   assert.equal(parseOnboardingPreferences(null), null);
 });
-test("client gate fails closed and never stacks over BusinessGate", () => {
+test("client gate fails closed and requires a business context", () => {
   const base = { email: "owner@example.com", role: "user", businessId: "biz_1", status: "ELIGIBLE" };
   assert.equal(shouldShowOnboarding(base), true);
   assert.equal(shouldShowOnboarding({ ...base, businessId: null }), false);
