@@ -110,7 +110,7 @@
 | AR-02 | Customer credit balance | ✅ | ✅ | 🟡 | AIDE-08 | Web: denormalized `balance` field; Android: `CustomerEntity.balance` |
 | AR-03 | Credit sales workflow | ✅ | ❌ | 🟡 | AIDE-08 | Web: `customerId` on Sale links credit sales |
 | AR-04 | Invoice generation | ✅ | ❌ | 🟡 | AIDE-08 | Web: Invoice + InvoiceLine models, auto-numbered |
-| AR-05 | Invoice email/SMS | 🟡 | ❌ | 🟡 | AIDE-08, AIDE-AR-01 | Web: Phase 1 delivery foundation landed — `InvoiceDelivery` attempt log, provider adapter boundary, `/api/invoices/[id]/deliver` + delivery log + override endpoints, `INVOICE_SEND`/`INVOICE_DELIVERY_READ` permissions, and reminder-schedule core. Payment links, reminders dispatch and recurring templates are Phase 2/3 follow-ups (#204). |
+| AR-05 | Invoice email/SMS | 🟡 | ❌ | 🟡 | AIDE-08, AIDE-AR-01 | Web: Phase 1 delivery foundation + Phase 2 reminders landed — `InvoiceDelivery`/`StatementDelivery` attempt logs, provider adapter boundary, `/api/invoices/[id]/deliver`, delivery log + override endpoints, reminder-schedule CRUD + dispatch engine (`/api/reminders/*`), customer opt-out (`/api/customers/[id]/delivery-preferences`), statement send (`/api/customers/[id]/statement`), and `INVOICE_SEND`/`INVOICE_DELIVERY_READ` permissions. Payment links and recurring invoice templates (Phase 3) are remaining follow-ups in #204. |
 | AR-06 | Payment allocation (receipts) | ✅ | ❌ | 🟡 | AIDE-08 | Web: PaymentAllocation model, invoice + general payments |
 | AR-07 | Aging report | ✅ | ❌ | 🟡 | AIDE-08 | Web: 5-bucket aging (current, 1-30, 31-60, 61-90, 90+) |
 | AR-08 | Statements | ✅ | ❌ | 🟡 | AIDE-08 | Web: customer statement with running balance |

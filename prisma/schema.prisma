@@ -774,6 +774,9 @@ model Customer {
   payments      PaymentAllocation[]
   creditSales   Sale[]            // sales on credit linked to this customer
   activities    CrmActivity[]
+  deliveries    InvoiceDelivery[]
+  deliveryPreferences CustomerDeliveryPreference[]
+  statementDeliveries   StatementDelivery[]
 
   @@unique([businessId, customerCode])
   @@index([businessId])
@@ -972,6 +975,62 @@ model ReminderSchedule {
 
   @@unique([businessId, offsetDays, channel])
   @@index([businessId])
+}
+
+/// Per-customer, per-channel delivery consent and opt-out.
+/// Consent is mandatory: a customer who has opted out of a channel must not
+/// receive reminders, statements or invoice deliveries over it. Defaults to
+/// opted-in so existing customers are unaffected until they opt out.
+model CustomerDeliveryPreference {
+  id            String           @id @default(cuid())
+  businessId    String
+  business      Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customerId    String
+  customer      Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  channel       DeliveryChannel
+  /// True when the customer has opted out of this channel.
+  optOut        Boolean          @default(false)
+  updatedAt     DateTime         @updatedAt
+
+  @@unique([businessId, customerId, channel])
+  @@index([businessId, customerId])
+}
+
+/// A statement sent to a customer for aged balances, reusing the existing
+/// statement data. Logged per attempt like invoice deliveries.
+model StatementDelivery {
+  id            String           @id @default(cuid())
+  businessId    String
+  business      Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customerId    String
+  customer      Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  channel       DeliveryChannel
+  recipient     String
+  subject       String?
+  body          String
+  status        DeliveryStatus   @default(QUEUED)
+  providerMessageId String?
+  providerEvent     String?
+
+  attempt       Int              @default(1)
+  idempotencyKey String          @unique
+
+  queuedAt      DateTime         @default(now())
+  sentAt        DateTime?
+  deliveredAt   DateTime?
+  failedAt      DateTime?
+  lastError     String?
+
+  overridden    Boolean          @default(false)
+  overrideReason String?
+
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([businessId, customerId])
+  @@index([status])
+  @@index([queuedAt])
 }
 
 // =====================================================================// AIDE-09: Suppliers & Accounts Payable
