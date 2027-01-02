@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { postEntry, seedChartOfAccounts } from "./post";
+import { postingKeys } from "./postingCore.mjs";
 import { depreciationForPeriod, fromUnits, toUnits } from "./depreciationCore.mjs";
 
 /**
@@ -124,28 +125,35 @@ export async function runDepreciation(
       continue;
     }
 
-    const entry = await postEntry({
-      businessId,
-      description: `Depreciation ${MONTHS[month - 1]} ${year} — ${asset.name}`,
-      sourceType: "depreciation",
-      sourceId: `${asset.id}:${year}-${String(month).padStart(2, "0")}`,
-      date: periodEnd,
-      postings: [
-        { account: "5500", amount, side: "debit", description: "Depreciation expense" },
-        { account: "1510", amount, side: "credit", description: "Accumulated depreciation" },
-      ],
-    });
-
     const accumulated = (accumulatedBefore.get(asset.id) ?? BigInt(0)) + toUnits(amount);
-    await prisma.depreciationEntry.create({
-      data: {
-        assetId: asset.id,
-        periodYear: year,
-        periodMonth: month,
-        amount: new Prisma.Decimal(amount),
-        accumulated: new Prisma.Decimal(fromUnits(accumulated)),
-        journalEntryId: entry.entryId,
-      },
+
+    // The journal entry and the schedule row commit together, and the
+    // idempotency key stops a retry from posting the same month twice.
+    await prisma.$transaction(async (tx) => {
+      const entry = await postEntry({
+        businessId,
+        description: `Depreciation ${MONTHS[month - 1]} ${year} — ${asset.name}`,
+        sourceType: "depreciation",
+        sourceId: `${asset.id}:${year}-${String(month).padStart(2, "0")}`,
+        idempotencyKey: postingKeys.depreciation(asset.id, year, month),
+        date: periodEnd,
+        postings: [
+          { account: "5500", amount, side: "debit", description: "Depreciation expense" },
+          { account: "1510", amount, side: "credit", description: "Accumulated depreciation" },
+        ],
+        tx,
+      });
+
+      await tx.depreciationEntry.create({
+        data: {
+          assetId: asset.id,
+          periodYear: year,
+          periodMonth: month,
+          amount: new Prisma.Decimal(amount),
+          accumulated: new Prisma.Decimal(fromUnits(accumulated)),
+          journalEntryId: entry.entryId,
+        },
+      });
     });
 
     accumulatedBefore.set(asset.id, accumulated);

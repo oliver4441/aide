@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireBusiness, toAuthError } from "@/lib/apiAuth";
 import { hasPermission, Permission } from "@/lib/rbac";
-import { InvoiceStatus, PaymentMethod } from "@prisma/client";
+import { InvoiceStatus, PaymentMethod, Prisma } from "@prisma/client";
 
 /**
  * AIDE-08: Invoice detail and payment operations.
@@ -161,9 +161,19 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     }
 
     const body = await request.json();
-    const amount = Number(body?.amount);
-    if (!Number.isFinite(amount) || amount <= 0) {
+    // Decimal, never float: a payment must be positive, at most 4 dp, and is
+    // capped at the outstanding balance below.
+    let amount: Prisma.Decimal;
+    try {
+      amount = new Prisma.Decimal(body?.amount ?? NaN);
+    } catch {
       return NextResponse.json({ error: "Amount must be positive" }, { status: 400 });
+    }
+    if (!amount.isFinite() || amount.lte(0) || amount.decimalPlaces() > 4) {
+      return NextResponse.json(
+        { error: "Amount must be positive with at most 4 decimal places" },
+        { status: 400 }
+      );
     }
 
     const paymentMethod = (body?.paymentMethod as PaymentMethod) || PaymentMethod.CASH;
@@ -173,6 +183,10 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
 
     // Use transaction with fresh invoice read to prevent double-payment races
     const outcome = await prisma.$transaction(async (tx) => {
+      // Lock the invoice row so concurrent payments serialise. Without the lock
+      // two requests could read the same balance and both apply it.
+      await tx.$queryRaw`SELECT "id" FROM "Invoice" WHERE "id" = ${params.id} FOR UPDATE`;
+
       const freshInvoice = await tx.invoice.findUnique({
         where: { id: params.id },
       });
@@ -184,6 +198,14 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         freshInvoice.status === "WRITTEN_OFF"
       ) {
         return { error: "Cannot pay this invoice", code: 409 as const };
+      }
+
+      const outstanding = new Prisma.Decimal(freshInvoice.total).sub(freshInvoice.amountPaid);
+      if (amount.gt(outstanding)) {
+        return {
+          error: `Payment exceeds the balance due of ${outstanding.toFixed(2)}`,
+          code: 409 as const,
+        };
       }
 
       const payment = await tx.paymentAllocation.create({
@@ -198,13 +220,13 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         },
       });
 
-      const newAmountPaid = Number(freshInvoice.amountPaid) + amount;
-      const newBalanceDue = Number(freshInvoice.total) - newAmountPaid;
+      const newAmountPaid = new Prisma.Decimal(freshInvoice.amountPaid).add(amount);
+      const newBalanceDue = outstanding.sub(amount);
 
       let newStatus: InvoiceStatus = freshInvoice.status;
-      if (newBalanceDue <= 0) {
+      if (newBalanceDue.lte(0)) {
         newStatus = InvoiceStatus.PAID;
-      } else if (newAmountPaid > 0) {
+      } else if (newAmountPaid.gt(0)) {
         newStatus = InvoiceStatus.PARTIALLY_PAID;
       }
 
@@ -212,7 +234,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         where: { id: params.id },
         data: {
           amountPaid: newAmountPaid,
-          balanceDue: Math.max(0, newBalanceDue),
+          balanceDue: Prisma.Decimal.max(newBalanceDue, 0),
           status: newStatus,
         },
         include: {

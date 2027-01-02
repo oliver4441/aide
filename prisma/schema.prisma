@@ -661,6 +661,7 @@ model JournalEntry {
   description   String
   sourceType    String          // sale | purchase | adjustment | opening | expense
   sourceId      String?         // ID of the source record (e.g. Sale.id)
+  idempotencyKey String?        @unique // e.g. "sale:<id>"; replays return this entry
   status        JournalStatus   @default(POSTED)
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
